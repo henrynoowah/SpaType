@@ -33,6 +33,12 @@ public protocol LayoutRendering {
 /// Scores a word in a language, 0…1 (implemented by the app with NSSpellChecker / NLLanguageRecognizer).
 public protocol WordJudging {
     func plausibility(of word: String, language: String) -> Double
+    /// The intended spelling of a misspelled word, or nil when it's fine or there's no confident fix.
+    func correction(of word: String, language: String) -> String?
+}
+
+public extension WordJudging {
+    func correction(of word: String, language: String) -> String? { nil }
 }
 
 public struct Suggestion: Equatable {
@@ -52,6 +58,20 @@ public struct Suggestion: Equatable {
     /// Keys of a Korean syllable still being composed (accepted mid-word): replayed through the IME after
     /// `replacement`, so the user's next key can still join it ("한글로ㄱ" + ㅏ → "한글로가").
     public let tailReplay: [KeyStroke]
+
+    /// Applied by typing `replacement` as text (from a plain layout, not into Japanese). Otherwise the keys are
+    /// replayed through the target's input method, so changing the text (spelling fixes) has no effect.
+    public var typesText: Bool { from.kind == .layout && target.kind != .japaneseRomaji }
+
+    /// The same correction with different text typed (e.g. the AI's spelling fix). Only for suggestions
+    /// typed as text in full (`tailReplay` empty); `text` keeps `replacement`'s trailing spaces.
+    public func with(text: String) -> Suggestion {
+        Suggestion(
+            from: from, target: target, original: original,
+            preview: text.trimmingCharacters(in: .whitespaces), deleteCount: deleteCount,
+            replay: replay, replacement: text, tailReplay: tailReplay
+        )
+    }
 }
 
 public final class Engine {
@@ -78,6 +98,8 @@ public final class Engine {
             "sp": "ko", "spa": "ko", "spq": "ko", "spd": "ko", "spsp": "ko",   // 네 넴 넵 넹 네네
             "dmd": "ko", "dnd": "ko", "dpd": "ko", "gjf": "ko",                 // 응 웅 엥 헐
         ]
+        /// Also fix spelling in the target language (finished words only), via `WordJudging.correction`.
+        public var spellFix = false
         public init() {}
     }
 
@@ -256,7 +278,12 @@ public final class Engine {
         let replay = target.kind == .japaneseRomaji ? all.filter { !$0.isSpace } : all
         var preview = render(replay, in: target)
         if target.kind == .japaneseRomaji { preview = preview.trimmingCharacters(in: .whitespaces) }
-        let direct = directText(replay, target: target)
+        var direct = directText(replay, target: target)
+        // Only text typed as text can be fixed (see `Suggestion.typesText`).
+        if config.spellFix, from.kind == .layout, target.kind != .japaneseRomaji {
+            preview = fixSpelling(preview, language: target.language)
+            direct.text = fixSpelling(direct.text, language: target.language)
+        }
         return Suggestion(
             from: from, target: target,
             original: original.trimmingCharacters(in: .whitespaces),
@@ -266,6 +293,57 @@ public final class Engine {
             replacement: direct.text,
             tailReplay: direct.tail
         )
+    }
+
+    /// Enter accepted mid-word: that word is finished too, so it gets spell-fixed like the others, and is typed
+    /// as text in full (no IME tail; nothing follows it to join). Not done for Tab, after which the word may go on.
+    public func finishingWord(_ s: Suggestion) -> Suggestion {
+        let midWord = !s.tailReplay.isEmpty || s.replacement.last.map { !$0.isWhitespace } ?? false
+        guard config.spellFix, s.typesText, midWord else { return s }
+        let text = String(fixSpelling(render(s.replay, in: s.target) + " ", language: s.target.language).dropLast())
+        return Suggestion(
+            from: s.from, target: s.target, original: s.original,
+            preview: text.trimmingCharacters(in: .whitespaces), deleteCount: s.deleteCount,
+            replay: s.replay, replacement: text, tailReplay: []
+        )
+    }
+
+    /// Fixes each finished word (one followed by a space); the word still being typed is left alone.
+    /// ponytail: asks the judge again on every keystroke of a run; cache per word if it ever shows up in a profile.
+    func fixSpelling(_ text: String, language: String) -> String {
+        var result = "", word = ""
+        for ch in text {
+            guard ch.isWhitespace else { word.append(ch); continue }
+            if Self.normalized(word) == word, let fixed = judge.correction(of: word, language: language) {
+                word = fixed
+            }
+            result += word + String(ch)
+            word = ""
+        }
+        return result + word
+    }
+
+    /// The AI's rewrite only fixed spelling: same words, each at most two edits away.
+    public static func isSpellingOnly(_ original: String, _ fixed: String) -> Bool {
+        let a = original.split(whereSeparator: \.isWhitespace), b = fixed.split(whereSeparator: \.isWhitespace)
+        return a.count == b.count && zip(a, b).allSatisfy { editDistance(String($0), String($1)) <= 2 }
+    }
+
+    /// Levenshtein distance; with `transpositions`, swapping two neighbours ("teh") counts as one edit.
+    public static func editDistance(_ a: String, _ b: String, transpositions: Bool = false) -> Int {
+        let a = Array(a), b = Array(b)
+        if a.isEmpty { return b.count }
+        if b.isEmpty { return a.count }
+        var d = (0...a.count).map { i in (0...b.count).map { j in i == 0 ? j : (j == 0 ? i : 0) } }
+        for i in 1...a.count {
+            for j in 1...b.count {
+                d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+                if transpositions, i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
+                    d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+                }
+            }
+        }
+        return d[a.count][b.count]
     }
 
     /// Splits off the last Korean syllable when the suggestion ends mid-word (no trailing space).

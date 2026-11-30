@@ -68,6 +68,7 @@ private struct FakeJudge: WordJudging {
         if words[language]?.contains(word.lowercased()) == true { return 1.0 }
         return language == "en" && nearMisses.contains(word.lowercased()) ? 0.45 : 0.1
     }
+    func correction(of word: String, language: String) -> String? { ["갑지기": "갑자기"][word] }
 }
 
 final class EngineTests: XCTestCase {
@@ -82,6 +83,59 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.preview, "안녕 잘")
         XCTAssertEqual(s.original, "dkssud wkf")
         XCTAssertEqual(s.deleteCount, 10)
+    }
+
+    func typed(_ text: String, spellFix: Bool) -> Engine {
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge())
+        engine.config.spellFix = spellFix
+        for stroke in KeyStroke.from(ascii: text) { engine.type(stroke, current: en, alternatives: [en, ko]) }
+        return engine
+    }
+
+    func testSpellFixCorrectsFinishedWordsInTheTarget() throws {
+        let s = try XCTUnwrap(typed("gksrmffh rkqwlrl ", spellFix: true).currentSuggestion())
+        XCTAssertEqual(s.preview, "한글로 갑자기")
+        XCTAssertEqual(s.replacement, "한글로 갑자기 ")
+        XCTAssertEqual(s.deleteCount, "gksrmffh rkqwlrl ".count, "deletes what's on screen, not the fixed text")
+        let off = try XCTUnwrap(typed("gksrmffh rkqwlrl ", spellFix: false).currentSuggestion())
+        XCTAssertEqual(off.preview, "한글로 갑지기")
+    }
+
+    func testSpellFixLeavesTheWordBeingTyped() throws {
+        let s = try XCTUnwrap(typed("gksrmffh rkqwlrl", spellFix: true).currentSuggestion(includingCurrentWord: true))
+        XCTAssertEqual(s.preview, "한글로 갑지기")
+        XCTAssertFalse(s.tailReplay.isEmpty)
+    }
+
+    func testEnterFinishesTheWordBeingTyped() throws {
+        let engine = typed("gksrmffh rkqwlrl", spellFix: true)
+        let s = engine.finishingWord(try XCTUnwrap(engine.currentSuggestion(includingCurrentWord: true)))
+        XCTAssertEqual(s.replacement, "한글로 갑자기")
+        XCTAssertEqual(s.tailReplay, [], "typed as text: Enter follows, nothing joins the last syllable")
+        XCTAssertEqual(s.deleteCount, "gksrmffh rkqwlrl".count)
+        let off = typed("gksrmffh rkqwlrl", spellFix: false)
+        let unchanged = try XCTUnwrap(off.currentSuggestion(includingCurrentWord: true))
+        XCTAssertEqual(off.finishingWord(unchanged), unchanged)
+    }
+
+    func testWithTextKeepsTheKeys() throws {
+        let s = try XCTUnwrap(typed("gksrmffh rkqwlrl ", spellFix: false).currentSuggestion())
+        let fixed = s.with(text: "한글로 갑자기 ")
+        XCTAssertEqual(fixed.preview, "한글로 갑자기")
+        XCTAssertEqual(fixed.replay, s.replay)
+        XCTAssertEqual(fixed.deleteCount, s.deleteCount)
+    }
+
+    func testSpellingOnlyRejectsRewrites() {
+        XCTAssertTrue(Engine.isSpellingOnly("안녕하세여 감사합니당", "안녕하세요 감사합니다"))
+        XCTAssertFalse(Engine.isSpellingOnly("안녕하세여", "안녕하세요 반가워요"), "added a word")
+        XCTAssertFalse(Engine.isSpellingOnly("ㅋㅋ 고마워", "정말 감사합니다"), "rewrote the sentence")
+    }
+
+    func testSwappedLettersCountAsOneEdit() {
+        XCTAssertEqual(Engine.editDistance("teh", "the"), 2)
+        XCTAssertEqual(Engine.editDistance("teh", "the", transpositions: true), 1)
+        XCTAssertEqual(Engine.editDistance("helo", "hello", transpositions: true), 1)
     }
 
     func feed(_ text: String, current: SourceDescriptor, alternatives: [SourceDescriptor]) -> Suggestion? {

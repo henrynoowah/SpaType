@@ -28,6 +28,25 @@ enum AutoConvert: Int, CaseIterable {
 
 }
 
+/// What fixes spelling in the intended language once a wrong-source run is found.
+enum TypoFix: Int, CaseIterable {
+    case off, spell, ai, both
+
+    static let defaultValue = TypoFix.spell
+
+    var usesSpell: Bool { self == .spell || self == .both }
+    var usesAI: Bool { self == .ai || self == .both }
+
+    var title: String {
+        switch self {
+        case .off: return "끄기"
+        case .spell: return "맞춤법 검사기"
+        case .ai: return "AI"
+        case .both: return "둘 다"
+        }
+    }
+}
+
 /// SpaType's preferences (UserDefaults). Every key here is covered by the Settings reset button.
 enum Prefs {
     static let autoConvertKey = "autoConvert"
@@ -35,17 +54,24 @@ enum Prefs {
     static let enterAcceptsKey = "enterAccepts"
     /// Ask the on-device Apple model when the engine finds nothing in a paused line.
     static let aiJudgeKey = "aiJudge"
-    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey]
+    static let typoFixKey = "typoFix"
+    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey]
 
     static var autoConvert: AutoConvert {
         AutoConvert(rawValue: UserDefaults.standard.integer(forKey: autoConvertKey)) ?? AutoConvert.defaultValue
     }
     static var enterAccepts: Bool { UserDefaults.standard.bool(forKey: enterAcceptsKey) }
     static var aiJudge: Bool { UserDefaults.standard.bool(forKey: aiJudgeKey) && AIJudge.isAvailable }
+    /// AI modes fall back to the spell checker when the Apple model isn't available.
+    static var typoFix: TypoFix {
+        let fix = TypoFix(rawValue: UserDefaults.standard.integer(forKey: typoFixKey)) ?? TypoFix.defaultValue
+        return fix.usesAI && !AIJudge.isAvailable ? .spell : fix
+    }
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             autoConvertKey: AutoConvert.defaultValue.rawValue, enterAcceptsKey: true, aiJudgeKey: true,
+            typoFixKey: TypoFix.defaultValue.rawValue,
         ])
     }
 }
@@ -54,6 +80,16 @@ struct SettingsView: View {
     @AppStorage(Prefs.autoConvertKey) private var level = AutoConvert.defaultValue.rawValue
     @AppStorage(Prefs.enterAcceptsKey) private var enterAccepts = true
     @AppStorage(Prefs.aiJudgeKey) private var aiJudge = true
+    @AppStorage(Prefs.typoFixKey) private var typoFix = TypoFix.defaultValue.rawValue
+
+    private var typoCaption: String {
+        switch TypoFix(rawValue: typoFix) ?? .defaultValue {
+        case .off: return "다시 친 글자 그대로 바꿔요."
+        case .spell: return "macOS 맞춤법 검사기로 오타도 바로 고쳐요. 영어는 잘 잡고, 한국어는 일부만 잡아요."
+        case .ai: return "입력을 잠깐 멈추면 기기 안의 Apple 모델이 오타를 고쳐요. 한국어도 잘 잡지만 1초쯤 걸려요."
+        case .both: return "맞춤법 검사기로 바로 고치고, 잠깐 멈추면 Apple 모델이 한 번 더 고쳐요."
+        }
+    }
 
     private var caption: String {
         guard let keys = AutoConvert(rawValue: level)?.threshold else {
@@ -76,6 +112,16 @@ struct SettingsView: View {
             Text("제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
+            Text("오타 교정").font(.headline)
+            Picker("", selection: $typoFix) {
+                ForEach(TypoFix.allCases.filter { AIJudge.isAvailable || !$0.usesAI }, id: \.rawValue) {
+                    Text($0.title).tag($0.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            Text(typoCaption).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Divider()
             Toggle("AI 문맥 판정 (Apple Intelligence)", isOn: $aiJudge)
                 .font(.headline)
                 .disabled(!AIJudge.isAvailable)
@@ -92,6 +138,7 @@ struct SettingsView: View {
                     level = AutoConvert.defaultValue.rawValue
                     enterAccepts = true
                     aiJudge = true
+                    typoFix = TypoFix.defaultValue.rawValue
                 }
             }
         }
