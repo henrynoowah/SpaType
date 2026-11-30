@@ -29,6 +29,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var staleActual: SourceDescriptor?
     private var staleHits = 0
     private var aiGeneration = 0
+    /// The Apple model's spelling fix for a suggestion's text, used while that text is still what accepting would type.
+    private var aiFix: (raw: String, fixed: String)?
 
     // Double-Shift detection
     private var shiftPressedCleanly = false
@@ -66,7 +68,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         startWhenPermitted(prompt: true)
 
-        if Prefs.aiJudge { AIJudge.prewarm() }
+        if Prefs.aiJudge || Prefs.typoFix.usesAI { AIJudge.prewarm() }
         updater.check()
         Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak self] _ in self?.updater.check() }
     }
@@ -145,6 +147,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseWork?.cancel()
         pausedSuggestion = nil
         cancelAI()
+        engine.config.spellFix = Prefs.typoFix.usesSpell
 
         if IsSecureEventInputEnabled() || isExcludedApp { resetAll(); return }
         if keyCode == USLayout.delete {
@@ -274,9 +277,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // No modifiers: Shift+Enter stays a plain newline in chat apps.
         guard type == .keyDown, enabled, !corrector.isBusy,
               flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty,
-              panel.isVisible, let suggestion = acceptableSuggestion()
+              panel.isVisible, let accepted = acceptableSuggestion()
         else { return false }
         swallowedUpKey = keyCode
+        // Enter ends the word being typed, so it can be spell-fixed too.
+        let suggestion = isEnter ? engine.finishingWord(accepted) : accepted
         // Capture the suggestion now; apply it after the tap callback returns. Enter is then replayed
         // after the fix (through the corrector's held-key queue), so a chat message goes out corrected.
         DispatchQueue.main.async { [weak self] in
@@ -305,12 +310,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What accepting would do right now, computed from the engine's current state (not from what the
     /// panel happened to show last), so a just-typed key is never left out or left behind.
     private func acceptableSuggestion() -> Suggestion? {
-        if let run = engine.currentSuggestion(includingCurrentWord: true) { return run }
+        if let run = engine.currentSuggestion(includingCurrentWord: true) { return withAIFix(run) }
         if let current = currentSource,
            let live = engine.pauseSuggestion(current: current, alternatives: catalog.sources) {
-            return live
+            return withAIFix(live)
         }
-        return pausedSuggestion
+        return pausedSuggestion.map(withAIFix)
+    }
+
+    /// Applies the model's spelling fix if it was made for exactly this text (anything typed since drops it).
+    private func withAIFix(_ suggestion: Suggestion) -> Suggestion {
+        guard let fix = aiFix, suggestion.tailReplay.isEmpty, suggestion.replacement == fix.raw else { return suggestion }
+        return suggestion.with(text: fix.fixed)
     }
 
     private var isExcludedApp: Bool {
@@ -326,7 +337,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.engine.currentWord.isEmpty,
                   let suggestion = self.engine.currentSuggestion() else { return }
-            self.panel.show(suggestion, near: CaretLocator.caretRect())
+            self.show(suggestion)
         }
         pendingShow = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: work)
@@ -348,7 +359,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 return
             }
             self.pausedSuggestion = suggestion
-            self.panel.show(suggestion, near: CaretLocator.caretRect())
+            self.show(suggestion)
         }
         pauseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -384,6 +395,30 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
     }
 
+    /// Shows an engine suggestion and, per Settings, asks the Apple model to fix its spelling once typing pauses.
+    private func show(_ suggestion: Suggestion) {
+        panel.show(withAIFix(suggestion), near: CaretLocator.caretRect())
+        cancelAI()
+        let raw = suggestion.replacement
+        guard Prefs.typoFix.usesAI, suggestion.typesText, raw.last?.isWhitespace == true, aiFix?.raw != raw
+        else { return }
+        let generation = aiGeneration
+        let work = DispatchWorkItem {
+            Task { @MainActor [weak self] in
+                // The model gets the text without trailing spaces; they're put back after.
+                let trailing = String(raw.reversed().prefix(while: \.isWhitespace).reversed())
+                guard let fixed = await AIJudge.fix(String(raw.dropLast(trailing.count))),
+                      let self, self.aiGeneration == generation, !self.corrector.isBusy
+                else { return }
+                self.aiFix = (raw, fixed + trailing)
+                guard let current = self.acceptableSuggestion(), current.replacement == self.aiFix?.fixed else { return }
+                self.panel.show(current, near: CaretLocator.caretRect())
+            }
+        }
+        aiWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
+    }
+
     private func cancelAI() {
         aiWork?.cancel()
         aiWork = nil
@@ -397,6 +432,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseWork?.cancel()
         pauseWork = nil
         pausedSuggestion = nil
+        aiFix = nil
         panel.hide()
     }
 

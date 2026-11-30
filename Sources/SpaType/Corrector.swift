@@ -35,7 +35,7 @@ final class Corrector {
             }
             usleep(20_000)
 
-            if suggestion.from.kind == .layout, suggestion.target.kind != .japaneseRomaji {
+            if suggestion.typesText {
                 // Typed in a plain layout (no input method in the way): type the finished text directly,
                 // then switch. The result can't come out in the old layout however slowly the target
                 // input method wakes up — the switch only matters for what the user types next.

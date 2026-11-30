@@ -1,4 +1,5 @@
 import Foundation
+import SpaTypeCore
 #if canImport(FoundationModels) && arch(arm64)
 import FoundationModels
 #endif
@@ -59,6 +60,24 @@ enum AIJudge {
         #endif
         return nil
     }
+
+    /// `text` with its spelling mistakes fixed, or nil when there's nothing to fix, the model rewrote more than
+    /// spelling, or it is unavailable. Not instant, so it is only asked once typing pauses.
+    static func fix(_ text: String) async -> String? {
+        #if canImport(FoundationModels) && arch(arm64)
+        if #available(macOS 26, *), isAvailable, !text.isEmpty {
+            let session = LanguageModelSession(instructions: """
+                Fix only spelling mistakes (typos) in the text. Keep every word, the word order, spacing, \
+                slang and tone exactly as written. If nothing is misspelled, return the text unchanged.
+                """)
+            guard let fixed = try? await session.respond(to: text, generating: AIFix.self).content.text,
+                  fixed != text, Engine.isSpellingOnly(text, fixed)
+            else { return nil }
+            return fixed
+        }
+        #endif
+        return nil
+    }
 }
 
 #if canImport(FoundationModels) && arch(arm64)
@@ -69,5 +88,12 @@ struct AIChoice {
     var index: Int
     @Guide(description: "True only if exactly that option reads as natural text")
     var confident: Bool
+}
+
+@available(macOS 26, *)
+@Generable
+struct AIFix {
+    @Guide(description: "The text with only its spelling mistakes fixed")
+    var text: String
 }
 #endif
