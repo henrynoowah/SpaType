@@ -63,13 +63,17 @@ public struct Suggestion: Equatable {
     /// replayed through the target's input method, so changing the text (spelling fixes) has no effect.
     public var typesText: Bool { from.kind == .layout && target.kind != .japaneseRomaji }
 
-    /// The same correction with different text typed (e.g. the AI's spelling fix). Only for suggestions
-    /// typed as text in full (`tailReplay` empty); `text` keeps `replacement`'s trailing spaces.
-    public func with(text: String) -> Suggestion {
-        Suggestion(
+    /// The same correction with its leading text `raw` typed as `fixed` instead: the AI's spelling fix for the
+    /// words that were finished when it was asked, kept as the user types on. Nil once the text no longer starts
+    /// with `raw` (e.g. after a backspace) or when the text isn't typed as text.
+    public func replacingPrefix(_ raw: String, with fixed: String) -> Suggestion? {
+        let head = raw.trimmingCharacters(in: .whitespaces)
+        guard typesText, replacement.hasPrefix(raw), preview.hasPrefix(head) else { return nil }
+        return Suggestion(
             from: from, target: target, original: original,
-            preview: text.trimmingCharacters(in: .whitespaces), deleteCount: deleteCount,
-            replay: replay, replacement: text, tailReplay: tailReplay
+            preview: fixed.trimmingCharacters(in: .whitespaces) + preview.dropFirst(head.count),
+            deleteCount: deleteCount, replay: replay,
+            replacement: fixed + replacement.dropFirst(raw.count), tailReplay: tailReplay
         )
     }
 }
