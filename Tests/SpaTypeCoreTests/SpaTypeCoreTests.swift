@@ -20,6 +20,14 @@ final class HangulTests: XCTestCase {
         XCTAssertLessThan(hello.plausibility, 0.35)
         XCTAssertEqual(Dubeolsik.compose(ascii: "gksrmf").plausibility, 1.0)
     }
+
+    func testChatShorthandIsKorean() {
+        for keys in ["zzzz", "zzgg", "bb", "nnn", "dd", "dz", "rt", "ee"] {
+            XCTAssertEqual(Dubeolsik.compose(ascii: keys).plausibility, 1.0, Dubeolsik.compose(ascii: keys).text)
+        }
+        XCTAssertEqual(Dubeolsik.compose(ascii: "whgdkzzz").plausibility, 1.0, "좋아ㅋㅋㅋ")
+        XCTAssertLessThan(Dubeolsik.compose(ascii: "test").plausibility, 0.35, "ㅅㄷㄴㅅ: English typed in Korean")
+    }
 }
 
 final class RomajiTests: XCTestCase {
@@ -58,10 +66,11 @@ private struct FakeLayouts: LayoutRendering {
 }
 
 private struct FakeJudge: WordJudging {
-    let words: [String: Set<String>] = [
+    var words: [String: Set<String>] = [
         "en": ["hello", "world", "the", "and", "make", "spa"],
         "ru": ["привет", "мир"],
     ]
+    init(extra: Set<String> = []) { words["en"]!.formUnion(extra) }
     /// One letter off a real word ("wkf" ~ "wok"): SpellJudge scores these 0.45.
     let nearMisses: Set<String> = ["wkf"]
     func plausibility(of word: String, language: String) -> Double {
@@ -204,6 +213,14 @@ final class EngineTests: XCTestCase {
         let s = try XCTUnwrap(feed("ghbdtn ", current: en, alternatives: [en, ru, ko]))
         XCTAssertEqual(s.target, ru)
         XCTAssertEqual(s.preview, "привет")
+    }
+
+    func testLaughInKoreanIsNotEnglish() {
+        // "zzzz" is in the English dictionary; ㅋㅋㅋㅋ is still what was meant.
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge(extra: ["zzzz"]))
+        var last: Suggestion?
+        for stroke in KeyStroke.from(ascii: "zzzz ") { last = engine.type(stroke, current: ko, alternatives: [en, ko]) }
+        XCTAssertNil(last)
     }
 
     func testRealWordsAreLeftAlone() {
