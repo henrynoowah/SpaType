@@ -29,8 +29,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var staleActual: SourceDescriptor?
     private var staleHits = 0
     private var aiGeneration = 0
-    /// The Apple model's spelling fix for a suggestion's text, used while that text is still what accepting would type.
+    /// The Apple model's spelling fix for the run's finished words, applied while the run still starts with them.
     private var aiFix: (raw: String, fixed: String)?
+    /// One fix request at a time; bumping the generation (run dropped) makes a late answer drop.
+    private var aiFixRunning = false
+    private var aiFixGeneration = 0
 
     // Double-Shift detection
     private var shiftPressedCleanly = false
@@ -281,7 +284,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else { return false }
         swallowedUpKey = keyCode
         // Enter ends the word being typed, so it can be spell-fixed too.
-        let suggestion = isEnter ? engine.finishingWord(accepted) : accepted
+        let suggestion = isEnter ? withAIFix(engine.finishingWord(accepted)) : accepted
         // Capture the suggestion now; apply it after the tap callback returns. Enter is then replayed
         // after the fix (through the corrector's held-key queue), so a chat message goes out corrected.
         DispatchQueue.main.async { [weak self] in
@@ -318,10 +321,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return pausedSuggestion.map(withAIFix)
     }
 
-    /// Applies the model's spelling fix if it was made for exactly this text (anything typed since drops it).
+    /// Applies the model's spelling fix to the words it was asked about, whatever was typed after them.
     private func withAIFix(_ suggestion: Suggestion) -> Suggestion {
-        guard let fix = aiFix, suggestion.tailReplay.isEmpty, suggestion.replacement == fix.raw else { return suggestion }
-        return suggestion.with(text: fix.fixed)
+        guard let fix = aiFix else { return suggestion }
+        return suggestion.replacingPrefix(fix.raw, with: fix.fixed) ?? suggestion
     }
 
     private var isExcludedApp: Bool {
@@ -395,28 +398,37 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
     }
 
-    /// Shows an engine suggestion and, per Settings, asks the Apple model to fix its spelling once typing pauses.
+    /// Shows an engine suggestion and, per Settings, has the Apple model fix its spelling.
     private func show(_ suggestion: Suggestion) {
         panel.show(withAIFix(suggestion), near: CaretLocator.caretRect())
-        cancelAI()
-        let raw = suggestion.replacement
-        guard Prefs.typoFix.usesAI, suggestion.typesText, raw.last?.isWhitespace == true, aiFix?.raw != raw
+        requestAIFix()
+    }
+
+    /// Asks the model about the run's finished words as soon as there are new ones. Not cancelled by typing on
+    /// (an answer takes about a second): when it returns, it is applied to those words and, if more words were
+    /// finished meanwhile, the model is asked again.
+    private func requestAIFix() {
+        guard Prefs.typoFix.usesAI, !aiFixRunning, !corrector.isBusy,
+              let run = engine.currentSuggestion(), run.typesText, run.replacement != aiFix?.raw
         else { return }
-        let generation = aiGeneration
-        let work = DispatchWorkItem {
-            Task { @MainActor [weak self] in
-                // The model gets the text without trailing spaces; they're put back after.
-                let trailing = String(raw.reversed().prefix(while: \.isWhitespace).reversed())
-                guard let fixed = await AIJudge.fix(String(raw.dropLast(trailing.count))),
-                      let self, self.aiGeneration == generation, !self.corrector.isBusy
-                else { return }
-                self.aiFix = (raw, fixed + trailing)
-                guard let current = self.acceptableSuggestion(), current.replacement == self.aiFix?.fixed else { return }
-                self.panel.show(current, near: CaretLocator.caretRect())
+        let raw = run.replacement
+        let trailing = String(raw.reversed().prefix(while: \.isWhitespace).reversed())
+        let generation = aiFixGeneration
+        aiFixRunning = true
+        Task { @MainActor [weak self] in
+            let fixed = await AIJudge.fix(String(raw.dropLast(trailing.count)))
+            guard let self else { return }
+            self.aiFixRunning = false
+            if self.aiFixGeneration == generation, !self.corrector.isBusy {
+                // No fix for the longer text still keeps an earlier fix of its first words.
+                let unchanged = self.aiFix.flatMap { raw.hasPrefix($0.raw) ? $0.fixed + raw.dropFirst($0.raw.count) : nil } ?? raw
+                self.aiFix = (raw, fixed.map { $0 + trailing } ?? unchanged)
+                if self.panel.isVisible, let current = self.acceptableSuggestion() {
+                    self.panel.show(current, near: CaretLocator.caretRect())
+                }
             }
+            self.requestAIFix()
         }
-        aiWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
     }
 
     private func cancelAI() {
@@ -433,6 +445,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseWork = nil
         pausedSuggestion = nil
         aiFix = nil
+        aiFixGeneration += 1
         panel.hide()
     }
 

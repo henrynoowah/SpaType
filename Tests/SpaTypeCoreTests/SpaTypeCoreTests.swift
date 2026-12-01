@@ -118,12 +118,16 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(off.finishingWord(unchanged), unchanged)
     }
 
-    func testWithTextKeepsTheKeys() throws {
-        let s = try XCTUnwrap(typed("gksrmffh rkqwlrl ", spellFix: false).currentSuggestion())
-        let fixed = s.with(text: "한글로 갑자기 ")
-        XCTAssertEqual(fixed.preview, "한글로 갑자기")
+    func testAIFixOfFinishedWordsSurvivesTypingOn() throws {
+        // Asked about "한글로 갑지기 ", answered while "rk" (가, still composing) was typed after it.
+        let s = try XCTUnwrap(typed("gksrmffh rkqwlrl rk", spellFix: false).currentSuggestion(includingCurrentWord: true))
+        let fixed = try XCTUnwrap(s.replacingPrefix("한글로 갑지기 ", with: "한글로 갑자기 "))
+        XCTAssertEqual(fixed.preview, "한글로 갑자기 가")
+        XCTAssertEqual(fixed.replacement, "한글로 갑자기 ")
+        XCTAssertEqual(fixed.tailReplay, s.tailReplay)
         XCTAssertEqual(fixed.replay, s.replay)
         XCTAssertEqual(fixed.deleteCount, s.deleteCount)
+        XCTAssertNil(s.replacingPrefix("한글로 갑지가 ", with: "x "), "text changed since: the answer no longer applies")
     }
 
     func testSpellingOnlyRejectsRewrites() {

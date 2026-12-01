@@ -70,10 +70,13 @@ enum AIJudge {
                 Fix only spelling mistakes (typos) in the text. Keep every word, the word order, spacing, \
                 slang and tone exactly as written. If nothing is misspelled, return the text unchanged.
                 """)
-            guard let fixed = try? await session.respond(to: text, generating: AIFix.self).content.text,
-                  fixed != text, Engine.isSpellingOnly(text, fixed)
-            else { return nil }
-            return fixed
+            let start = Date()
+            let fixed = try? await session.respond(to: text, generating: AIFix.self).content.text
+            let outcome = fixed == nil ? "failed" : fixed == text ? "unchanged"
+                : Engine.isSpellingOnly(text, fixed!) ? "fixed" : "rejected (rewrote more than spelling)"
+            let ms = Int(Date().timeIntervalSince(start) * 1000)
+            log.debug("AI fix: \(outcome, privacy: .public) in \(ms)ms: \(text) → \(fixed ?? "-")")
+            return outcome == "fixed" ? fixed : nil
         }
         #endif
         return nil
