@@ -60,9 +60,14 @@ final class SuggestionPanel {
 
     var isVisible: Bool { panel.isVisible }
 
-    func show(_ suggestion: Suggestion, near caret: NSRect?) {
-        routeLabel.stringValue = "\(suggestion.from.displayName) → \(suggestion.target.displayName)"
-        previewLabel.stringValue = suggestion.preview
+    /// `checking`: the on-device model is still looking at this text for typos.
+    func show(_ suggestion: Suggestion, near caret: NSRect?, checking: Bool = false) {
+        let fixed = suggestion.fixedWordIndices
+        var route = "\(suggestion.from.displayName) → \(suggestion.target.displayName)"
+        if !fixed.isEmpty { route += " · 오타 \(fixed.count)개 고침" }
+        if checking { route += " · AI 확인 중" }
+        routeLabel.stringValue = route
+        previewLabel.attributedStringValue = Self.highlighting(fixed, in: suggestion.preview, font: previewLabel.font!)
         hintLabel.stringValue = Prefs.enterAccepts ? "Tab·Enter 바꾸기 · 계속 입력하면 무시" : "Tab 바꾸기 · 계속 입력하면 무시"
 
         guard let content = panel.contentView else { return }
@@ -80,6 +85,21 @@ final class SuggestionPanel {
         panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: size.height)), display: true)
         panel.alphaValue = 0.94
         panel.orderFrontRegardless()
+    }
+
+    /// Fixed words in green, so it's clear what accepting will change beyond the input source.
+    private static func highlighting(_ words: [Int], in text: String, font: NSFont) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        for (index, word) in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
+            if index > 0 { result.append(NSAttributedString(string: " ", attributes: [.font: font])) }
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
+            if words.contains(index) {
+                attributes[.foregroundColor] = NSColor.systemGreen
+                attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            }
+            result.append(NSAttributedString(string: String(word), attributes: attributes))
+        }
+        return result
     }
 
     func hide() {

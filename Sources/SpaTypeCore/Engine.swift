@@ -58,6 +58,16 @@ public struct Suggestion: Equatable {
     /// Keys of a Korean syllable still being composed (accepted mid-word): replayed through the IME after
     /// `replacement`, so the user's next key can still join it ("한글로ㄱ" + ㅏ → "한글로가").
     public let tailReplay: [KeyStroke]
+    /// `preview` before any spelling fix (spell checker or AI), to show which words were fixed.
+    public let unfixedPreview: String
+
+    /// Indices of the words in `preview` that a spelling fix changed (empty when the word count differs).
+    public var fixedWordIndices: [Int] {
+        let now = preview.split(separator: " ", omittingEmptySubsequences: false)
+        let before = unfixedPreview.split(separator: " ", omittingEmptySubsequences: false)
+        guard now.count == before.count else { return [] }
+        return now.indices.filter { now[$0] != before[$0] }
+    }
 
     /// Applied by typing `replacement` as text (from a plain layout, not into Japanese). Otherwise the keys are
     /// replayed through the target's input method, so changing the text (spelling fixes) has no effect.
@@ -73,7 +83,8 @@ public struct Suggestion: Equatable {
             from: from, target: target, original: original,
             preview: fixed.trimmingCharacters(in: .whitespaces) + preview.dropFirst(head.count),
             deleteCount: deleteCount, replay: replay,
-            replacement: fixed + replacement.dropFirst(raw.count), tailReplay: tailReplay
+            replacement: fixed + replacement.dropFirst(raw.count), tailReplay: tailReplay,
+            unfixedPreview: unfixedPreview
         )
     }
 }
@@ -283,6 +294,7 @@ public final class Engine {
         var preview = render(replay, in: target)
         if target.kind == .japaneseRomaji { preview = preview.trimmingCharacters(in: .whitespaces) }
         var direct = directText(replay, target: target)
+        let unfixed = preview.trimmingCharacters(in: .whitespaces)
         // Only text typed as text can be fixed (see `Suggestion.typesText`).
         if config.spellFix, from.kind == .layout, target.kind != .japaneseRomaji {
             preview = fixSpelling(preview, language: target.language)
@@ -295,7 +307,8 @@ public final class Engine {
             deleteCount: original.count,
             replay: replay,
             replacement: direct.text,
-            tailReplay: direct.tail
+            tailReplay: direct.tail,
+            unfixedPreview: unfixed
         )
     }
 
@@ -308,7 +321,7 @@ public final class Engine {
         return Suggestion(
             from: s.from, target: s.target, original: s.original,
             preview: text.trimmingCharacters(in: .whitespaces), deleteCount: s.deleteCount,
-            replay: s.replay, replacement: text, tailReplay: []
+            replay: s.replay, replacement: text, tailReplay: [], unfixedPreview: s.unfixedPreview
         )
     }
 

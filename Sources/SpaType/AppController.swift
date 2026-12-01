@@ -400,8 +400,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Shows an engine suggestion and, per Settings, has the Apple model fix its spelling.
     private func show(_ suggestion: Suggestion) {
-        panel.show(withAIFix(suggestion), near: CaretLocator.caretRect())
         requestAIFix()
+        panel.show(withAIFix(suggestion), near: CaretLocator.caretRect(), checking: aiFixRunning)
     }
 
     /// Asks the model about the run's finished words as soon as there are new ones. Not cancelled by typing on
@@ -423,11 +423,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // No fix for the longer text still keeps an earlier fix of its first words.
                 let unchanged = self.aiFix.flatMap { raw.hasPrefix($0.raw) ? $0.fixed + raw.dropFirst($0.raw.count) : nil } ?? raw
                 self.aiFix = (raw, fixed.map { $0 + trailing } ?? unchanged)
-                if self.panel.isVisible, let current = self.acceptableSuggestion() {
-                    self.panel.show(current, near: CaretLocator.caretRect())
-                }
             }
             self.requestAIFix()
+            if self.panel.isVisible, let current = self.acceptableSuggestion() {
+                self.panel.show(current, near: CaretLocator.caretRect(), checking: self.aiFixRunning)
+            }
         }
     }
 

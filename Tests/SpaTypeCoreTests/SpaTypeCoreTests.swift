@@ -99,6 +99,8 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.deleteCount, "gksrmffh rkqwlrl ".count, "deletes what's on screen, not the fixed text")
         let off = try XCTUnwrap(typed("gksrmffh rkqwlrl ", spellFix: false).currentSuggestion())
         XCTAssertEqual(off.preview, "한글로 갑지기")
+        XCTAssertEqual(s.fixedWordIndices, [1], "갑자기 is shown as fixed")
+        XCTAssertEqual(off.fixedWordIndices, [])
     }
 
     func testSpellFixLeavesTheWordBeingTyped() throws {
@@ -123,6 +125,7 @@ final class EngineTests: XCTestCase {
         let s = try XCTUnwrap(typed("gksrmffh rkqwlrl rk", spellFix: false).currentSuggestion(includingCurrentWord: true))
         let fixed = try XCTUnwrap(s.replacingPrefix("한글로 갑지기 ", with: "한글로 갑자기 "))
         XCTAssertEqual(fixed.preview, "한글로 갑자기 가")
+        XCTAssertEqual(fixed.fixedWordIndices, [1])
         XCTAssertEqual(fixed.replacement, "한글로 갑자기 ")
         XCTAssertEqual(fixed.tailReplay, s.tailReplay)
         XCTAssertEqual(fixed.replay, s.replay)
