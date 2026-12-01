@@ -12,12 +12,27 @@ public struct HangulComposition: Equatable {
 
     /// 0…1 — how much this looks like intentional Korean.
     public var plausibility: Double {
-        let total = syllableCount + orphanJamoCount
+        // Chat shorthand is lone jamo on purpose: ㅋㅋㅋ, ㅠㅠ, ㅇㅇ, ㅇㅋ, or a laugh after a word (좋아ㅋㅋ).
+        if syllableCount == 0, Self.isShorthand(text) { return 1 }
+        let laugh = text.reversed().prefix { Self.laughJamo.contains($0) }.count
+        let orphans = orphanJamoCount - (laugh >= 2 ? laugh : 0)
+        let total = syllableCount + orphans
         guard total > 0 else { return 0 }
         var score = Double(syllableCount) / Double(total)
-        if orphanJamoCount > 0 { score *= 0.5 }
+        if orphans > 0 { score *= 0.5 }
         score *= pow(0.8, Double(rareSyllableCount))
         return score
+    }
+
+    /// Laughing and crying jamo, repeated in any mix (ㅋㅋㅎㅎ, ㅠㅠ, ㅜㅜ).
+    static let laughJamo: Set<Character> = ["ㅋ", "ㅎ", "ㅠ", "ㅜ"]
+    /// Common initialisms: ok, thanks, sorry, thanks, congrats, it's fine, bye.
+    static let initialisms: Set<String> = ["ㅇㅋ", "ㄱㅅ", "ㅈㅅ", "ㅅㄱ", "ㅊㅋ", "ㄱㅊ", "ㅂㅂ", "ㄴㄴ", "ㅇㅇ", "ㄱㄱ"]
+
+    /// Shorthand typed as lone jamo: a laugh or cry, one jamo repeated (ㄷㄷ, ㅉㅉ), or a common initialism.
+    static func isShorthand(_ text: String) -> Bool {
+        guard text.count >= 2 else { return false }
+        return text.allSatisfy(laughJamo.contains) || Set(text).count == 1 || initialisms.contains(text)
     }
 }
 
