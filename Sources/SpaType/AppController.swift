@@ -33,7 +33,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var aiFix: (raw: String, fixed: String)?
     /// One fix request at a time; bumping the generation (run dropped) makes a late answer drop.
     private var aiFixRunning = false
+    private var aiFixQueued = false
     private var aiFixGeneration = 0
+    /// Typing stopped for `Prefs.typoFixDelay`: the word being typed counts as finished, and the model is asked.
+    private var typingPaused = false
+    private var typoFixWork: DispatchWorkItem?
 
     // Double-Shift detection
     private var shiftPressedCleanly = false
@@ -150,6 +154,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseWork?.cancel()
         pausedSuggestion = nil
         cancelAI()
+        typoFixWork?.cancel()
+        typingPaused = false
         engine.config.spellFix = Prefs.typoFix.usesSpell
 
         if IsSecureEventInputEnabled() || isExcludedApp { resetAll(); return }
@@ -313,18 +319,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What accepting would do right now, computed from the engine's current state (not from what the
     /// panel happened to show last), so a just-typed key is never left out or left behind.
     private func acceptableSuggestion() -> Suggestion? {
-        if let run = engine.currentSuggestion(includingCurrentWord: true) { return withAIFix(run) }
-        if let current = currentSource,
-           let live = engine.pauseSuggestion(current: current, alternatives: catalog.sources) {
-            return withAIFix(live)
-        }
-        return pausedSuggestion.map(withAIFix)
+        engineSuggestion().map(withTypoFixes)
     }
 
-    /// Applies the model's spelling fix to the words it was asked about, whatever was typed after them.
+    /// The suggestion before any pause-time fixes.
+    private func engineSuggestion() -> Suggestion? {
+        if let run = engine.currentSuggestion(includingCurrentWord: true) { return run }
+        if let current = currentSource,
+           let live = engine.pauseSuggestion(current: current, alternatives: catalog.sources) {
+            return live
+        }
+        return pausedSuggestion
+    }
+
+    /// Once typing has paused, the word being typed is fixed too; then the model's fix goes on top.
+    private func withTypoFixes(_ suggestion: Suggestion) -> Suggestion {
+        withAIFix(typingPaused ? engine.finishingWord(suggestion) : suggestion)
+    }
+
     private func withAIFix(_ suggestion: Suggestion) -> Suggestion {
         guard let fix = aiFix else { return suggestion }
-        return suggestion.replacingPrefix(fix.raw, with: fix.fixed) ?? suggestion
+        return suggestion.applyingFix(of: fix.raw, as: fix.fixed)
     }
 
     private var isExcludedApp: Bool {
@@ -398,20 +413,33 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + pauseDelay, execute: work)
     }
 
-    /// Shows an engine suggestion and, per Settings, has the Apple model fix its spelling.
+    /// Shows an engine suggestion; once typing pauses, the word being typed is fixed too and the model is asked.
     private func show(_ suggestion: Suggestion) {
-        requestAIFix()
-        panel.show(withAIFix(suggestion), near: CaretLocator.caretRect(), checking: aiFixRunning)
+        panel.show(withTypoFixes(suggestion), near: CaretLocator.caretRect(), checking: aiFixRunning)
+        typoFixWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.panel.isVisible else { return }
+            self.typingPaused = true
+            self.requestAIFix()
+            self.refreshPanel()
+        }
+        typoFixWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Prefs.typoFixDelay, execute: work)
     }
 
-    /// Asks the model about the run's finished words as soon as there are new ones. Not cancelled by typing on
-    /// (an answer takes about a second): when it returns, it is applied to those words and, if more words were
-    /// finished meanwhile, the model is asked again.
+    private func refreshPanel() {
+        guard panel.isVisible, let current = acceptableSuggestion() else { return }
+        panel.show(current, near: CaretLocator.caretRect(), checking: aiFixRunning)
+    }
+
+    /// Asks the model about everything typed so far, once typing has paused. One request at a time: an answer
+    /// (about half a second) is applied word by word even if typing went on, and a pause that came while it was
+    /// running asks again when it returns.
     private func requestAIFix() {
-        guard Prefs.typoFix.usesAI, !aiFixRunning, !corrector.isBusy,
-              let run = engine.currentSuggestion(), run.typesText, run.replacement != aiFix?.raw
-        else { return }
-        let raw = run.replacement
+        guard Prefs.typoFix.usesAI, !corrector.isBusy, let base = engineSuggestion(), base.typesText else { return }
+        guard !aiFixRunning else { aiFixQueued = true; return }
+        let raw = engine.finishingWord(base).replacement
+        guard raw != aiFix?.raw else { return }
         let trailing = String(raw.reversed().prefix(while: \.isWhitespace).reversed())
         let generation = aiFixGeneration
         aiFixRunning = true
@@ -420,14 +448,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.aiFixRunning = false
             if self.aiFixGeneration == generation, !self.corrector.isBusy {
-                // No fix for the longer text still keeps an earlier fix of its first words.
-                let unchanged = self.aiFix.flatMap { raw.hasPrefix($0.raw) ? $0.fixed + raw.dropFirst($0.raw.count) : nil } ?? raw
+                // No fix for the longer text still keeps an earlier fix of its finished words.
+                let unchanged = self.aiFix.flatMap { old in
+                    let head = Suggestion.finishedWords(old.raw)
+                    return raw.hasPrefix(head) ? Suggestion.finishedWords(old.fixed) + raw.dropFirst(head.count) : nil
+                } ?? raw
                 self.aiFix = (raw, fixed.map { $0 + trailing } ?? unchanged)
             }
-            self.requestAIFix()
-            if self.panel.isVisible, let current = self.acceptableSuggestion() {
-                self.panel.show(current, near: CaretLocator.caretRect(), checking: self.aiFixRunning)
+            if self.aiFixQueued {
+                self.aiFixQueued = false
+                self.requestAIFix()
             }
+            self.refreshPanel()
         }
     }
 
@@ -446,6 +478,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pausedSuggestion = nil
         aiFix = nil
         aiFixGeneration += 1
+        aiFixQueued = false
+        typoFixWork?.cancel()
+        typingPaused = false
         panel.hide()
     }
 

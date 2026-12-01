@@ -125,8 +125,9 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.tailReplay, [], "typed as text: Enter follows, nothing joins the last syllable")
         XCTAssertEqual(s.deleteCount, "gksrmffh rkqwlrl".count)
         let off = typed("gksrmffh rkqwlrl", spellFix: false)
-        let unchanged = try XCTUnwrap(off.currentSuggestion(includingCurrentWord: true))
-        XCTAssertEqual(off.finishingWord(unchanged), unchanged)
+        let unfixed = off.finishingWord(try XCTUnwrap(off.currentSuggestion(includingCurrentWord: true)))
+        XCTAssertEqual(unfixed.replacement, "한글로 갑지기", "no spell fix, but still typed in full")
+        XCTAssertEqual(unfixed.tailReplay, [])
     }
 
     func testAIFixOfFinishedWordsSurvivesTypingOn() throws {
@@ -140,6 +141,22 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(fixed.replay, s.replay)
         XCTAssertEqual(fixed.deleteCount, s.deleteCount)
         XCTAssertNil(s.replacingPrefix("한글로 갑지가 ", with: "x "), "text changed since: the answer no longer applies")
+    }
+
+    func testPausedFixAppliesWordByWord() throws {
+        // Paused on "갑지기" (mid-word, no space): the model fixed both words.
+        let engine = typed("dkssudgktpdu rkqwlrl", spellFix: false)
+        let paused = engine.finishingWord(try XCTUnwrap(engine.currentSuggestion(includingCurrentWord: true)))
+        XCTAssertEqual(paused.replacement, "안녕하세여 갑지기")
+        let fixed = paused.applyingFix(of: "안녕하세여 갑지기", as: "안녕하세요 갑자기")
+        XCTAssertEqual(fixed.replacement, "안녕하세요 갑자기")
+        XCTAssertEqual(fixed.fixedWordIndices, [0, 1])
+
+        // Then typing went on inside that word: its fix may no longer fit, the earlier word's still does.
+        for stroke in KeyStroke.from(ascii: "fk") { engine.type(stroke, current: en, alternatives: [en, ko]) }
+        let later = try XCTUnwrap(engine.currentSuggestion(includingCurrentWord: true))
+            .applyingFix(of: "안녕하세여 갑지기", as: "안녕하세요 갑자기")
+        XCTAssertEqual(later.preview, "안녕하세요 갑지기라")
     }
 
     func testSpellingOnlyRejectsRewrites() {
