@@ -99,37 +99,36 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("자동 변환").font(.headline)
-            Picker("", selection: $level) {
-                ForEach(AutoConvert.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Text(caption).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Toggle("Enter로도 바꾸기", isOn: $enterAccepts).font(.headline)
-            Text("제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Text("오타 교정").font(.headline)
-            Picker("", selection: $typoFix) {
-                ForEach(TypoFix.allCases.filter { AIJudge.isAvailable || !$0.usesAI }, id: \.rawValue) {
-                    Text($0.title).tag($0.rawValue)
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    row("자동 변환", caption) {
+                        Picker("", selection: $level) {
+                            ForEach(AutoConvert.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                        }
+                    }
+                    row("Enter로도 바꾸기", "제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.") {
+                        Toggle("", isOn: $enterAccepts).toggleStyle(.switch)
+                    }
+                }
+                Section {
+                    row("오타 교정", typoCaption) {
+                        Picker("", selection: $typoFix) {
+                            ForEach(TypoFix.allCases.filter { AIJudge.isAvailable || !$0.usesAI }, id: \.rawValue) {
+                                Text($0.title).tag($0.rawValue)
+                            }
+                        }
+                    }
+                    row("AI 문맥 판정", AIJudge.isAvailable
+                        ? "감지가 안 된 문장을 잠깐 멈췄을 때 기기 안의 Apple 모델로 한 번 더 확인해요. 내용은 기기 밖으로 나가지 않아요."
+                        : "이 Mac에선 쓸 수 없어요: \(AIJudge.unavailableReason)") {
+                        Toggle("", isOn: $aiJudge).toggleStyle(.switch).disabled(!AIJudge.isAvailable)
+                    }
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Text(typoCaption).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Toggle("AI 문맥 판정 (Apple Intelligence)", isOn: $aiJudge)
-                .font(.headline)
-                .disabled(!AIJudge.isAvailable)
-            Text(AIJudge.isAvailable
-                 ? "감지가 안 된 문장을 잠깐 멈췄을 때 기기 안의 Apple 모델로 한 번 더 확인해요. 내용은 기기 밖으로 나가지 않아요."
-                 : "이 Mac에선 쓸 수 없어요: \(AIJudge.unavailableReason)")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("기본값으로 초기화") {
@@ -141,9 +140,21 @@ struct SettingsView: View {
                     typoFix = TypoFix.defaultValue.rawValue
                 }
             }
+            .padding([.horizontal, .bottom], 20)
         }
-        .padding(20)
-        .frame(width: 380)
+        .frame(width: 480)
+    }
+
+    /// Title and explanation on the left, the control on the right (System Settings style).
+    private func row(_ title: String, _ detail: String, @ViewBuilder control: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            control().labelsHidden().fixedSize()
+        }
     }
 }
 
