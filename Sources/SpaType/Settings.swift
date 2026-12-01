@@ -55,7 +55,11 @@ enum Prefs {
     /// Ask the on-device Apple model when the engine finds nothing in a paused line.
     static let aiJudgeKey = "aiJudge"
     static let typoFixKey = "typoFix"
-    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey]
+    /// Seconds of no typing before the word being typed is fixed and the AI is asked.
+    static let typoFixDelayKey = "typoFixDelay"
+    static let typoFixDelayDefault = 0.5
+    static let typoFixDelayRange = 0.2...2.0
+    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey, typoFixDelayKey]
 
     static var autoConvert: AutoConvert {
         AutoConvert(rawValue: UserDefaults.standard.integer(forKey: autoConvertKey)) ?? AutoConvert.defaultValue
@@ -67,11 +71,15 @@ enum Prefs {
         let fix = TypoFix(rawValue: UserDefaults.standard.integer(forKey: typoFixKey)) ?? TypoFix.defaultValue
         return fix.usesAI && !AIJudge.isAvailable ? .spell : fix
     }
+    static var typoFixDelay: TimeInterval {
+        let value = UserDefaults.standard.double(forKey: typoFixDelayKey)
+        return min(max(value, typoFixDelayRange.lowerBound), typoFixDelayRange.upperBound)
+    }
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             autoConvertKey: AutoConvert.defaultValue.rawValue, enterAcceptsKey: true, aiJudgeKey: true,
-            typoFixKey: TypoFix.defaultValue.rawValue,
+            typoFixKey: TypoFix.defaultValue.rawValue, typoFixDelayKey: typoFixDelayDefault,
         ])
     }
 }
@@ -81,6 +89,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.enterAcceptsKey) private var enterAccepts = true
     @AppStorage(Prefs.aiJudgeKey) private var aiJudge = true
     @AppStorage(Prefs.typoFixKey) private var typoFix = TypoFix.defaultValue.rawValue
+    @AppStorage(Prefs.typoFixDelayKey) private var typoFixDelay = Prefs.typoFixDelayDefault
 
     private var typoCaption: String {
         switch TypoFix(rawValue: typoFix) ?? .defaultValue {
@@ -119,7 +128,14 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    row("AI 문맥 판정", AIJudge.isAvailable
+                    row("교정 대기 시간", "입력을 이만큼 멈추면 치던 단어까지 고치고, AI에게 물어봐요.") {
+                    HStack(spacing: 6) {
+                        Text(String(format: "%.1f초", typoFixDelay)).monospacedDigit()
+                        Stepper("", value: $typoFixDelay, in: Prefs.typoFixDelayRange, step: 0.1)
+                    }
+                }
+                .disabled(typoFix == TypoFix.off.rawValue)
+                row("AI 문맥 판정", AIJudge.isAvailable
                         ? "감지가 안 된 문장을 잠깐 멈췄을 때 기기 안의 Apple 모델로 한 번 더 확인해요. 내용은 기기 밖으로 나가지 않아요."
                         : "이 Mac에선 쓸 수 없어요: \(AIJudge.unavailableReason)") {
                         Toggle("", isOn: $aiJudge).toggleStyle(.switch).disabled(!AIJudge.isAvailable)
@@ -138,6 +154,7 @@ struct SettingsView: View {
                     enterAccepts = true
                     aiJudge = true
                     typoFix = TypoFix.defaultValue.rawValue
+                    typoFixDelay = Prefs.typoFixDelayDefault
                 }
             }
             .padding([.horizontal, .bottom], 20)

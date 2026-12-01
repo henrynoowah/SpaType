@@ -73,6 +73,25 @@ public struct Suggestion: Equatable {
     /// replayed through the target's input method, so changing the text (spelling fixes) has no effect.
     public var typesText: Bool { from.kind == .layout && target.kind != .japaneseRomaji }
 
+    /// A spelling fix of `raw` (what accepting would have typed when it was asked) applied word by word, whatever
+    /// was typed since. If `raw` ended mid-word and typing went on, that word may have grown: only the words before
+    /// it apply. Unchanged when the text no longer starts with them.
+    public func applyingFix(of raw: String, as fixed: String) -> Suggestion {
+        var raw = raw, fixed = fixed
+        let exact = replacement == raw && tailReplay.isEmpty
+        if !exact, raw.last?.isWhitespace == false {
+            raw = Self.finishedWords(raw)
+            fixed = Self.finishedWords(fixed)
+        }
+        return replacingPrefix(raw, with: fixed) ?? self
+    }
+
+    /// `text` up to and including its last space ("" if none).
+    public static func finishedWords(_ text: String) -> String {
+        guard let space = text.lastIndex(where: \.isWhitespace) else { return "" }
+        return String(text[...space])
+    }
+
     /// The same correction with its leading text `raw` typed as `fixed` instead: the AI's spelling fix for the
     /// words that were finished when it was asked, kept as the user types on. Nil once the text no longer starts
     /// with `raw` (e.g. after a backspace) or when the text isn't typed as text.
@@ -312,12 +331,13 @@ public final class Engine {
         )
     }
 
-    /// Enter accepted mid-word: that word is finished too, so it gets spell-fixed like the others, and is typed
-    /// as text in full (no IME tail; nothing follows it to join). Not done for Tab, after which the word may go on.
+    /// The word being typed counts as finished (Enter, or typing has paused): it gets spell-fixed like the others,
+    /// and is typed as text in full (no IME tail; nothing follows it to join).
     public func finishingWord(_ s: Suggestion) -> Suggestion {
         let midWord = !s.tailReplay.isEmpty || s.replacement.last.map { !$0.isWhitespace } ?? false
-        guard config.spellFix, s.typesText, midWord else { return s }
-        let text = String(fixSpelling(render(s.replay, in: s.target) + " ", language: s.target.language).dropLast())
+        guard s.typesText, midWord else { return s }
+        var text = render(s.replay, in: s.target)
+        if config.spellFix { text = String(fixSpelling(text + " ", language: s.target.language).dropLast()) }
         return Suggestion(
             from: s.from, target: s.target, original: s.original,
             preview: text.trimmingCharacters(in: .whitespaces), deleteCount: s.deleteCount,
