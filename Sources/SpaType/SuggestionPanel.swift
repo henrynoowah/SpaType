@@ -60,12 +60,12 @@ final class SuggestionPanel {
 
     var isVisible: Bool { panel.isVisible }
 
-    /// `checking`: the on-device model is still looking at this text for typos.
-    func show(_ suggestion: Suggestion, near caret: NSRect?, checking: Bool = false) {
+    /// `aiNote`: where the on-device model's typo check stands ("AI 확인 중", "AI 확인 완료").
+    func show(_ suggestion: Suggestion, near caret: NSRect?, aiNote: String? = nil) {
         let fixed = suggestion.fixedWordIndices
         var route = "\(suggestion.from.displayName) → \(suggestion.target.displayName)"
         if !fixed.isEmpty { route += " · 오타 \(fixed.count)개 고침" }
-        if checking { route += " · AI 확인 중" }
+        if let aiNote { route += " · \(aiNote)" }
         routeLabel.stringValue = route
         previewLabel.attributedStringValue = Self.highlighting(fixed, in: suggestion.preview, font: previewLabel.font!)
         hintLabel.stringValue = Prefs.enterAccepts ? "Tab·Enter 바꾸기 · 계속 입력하면 무시" : "Tab 바꾸기 · 계속 입력하면 무시"
