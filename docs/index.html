@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaType — retype what you typed in the wrong input source</title>
+<meta name="description" content="A macOS menu bar app that notices when you typed in the wrong input source and retypes it in the language you meant.">
+<meta property="og:title" content="SpaType">
+<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. Fix wrong-input-source typing on macOS with one Tab.">
+<meta property="og:image" content="https://henrynoowah.github.io/SpaType/AppIcon.png">
+<link rel="icon" href="AppIcon.png">
+<link rel="alternate" hreflang="ko" href="ko.html">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="board" aria-hidden="true"><div class="plane"><i style="--x:15;--y:6;--d:0s">ㄱ</i><i style="--x:18;--y:4;--d:1.2s">S</i><i style="--x:20;--y:8;--d:2.4s">ㅏ</i><i style="--x:13;--y:9;--d:3.1s">R</i><i style="--x:22;--y:6;--d:4.3s">ㅎ</i><i style="--x:17;--y:10;--d:5.2s">ㄴ</i><i style="--x:11;--y:5;--d:5.9s">K</i><i style="--x:24;--y:9;--d:0.7s">ㅁ</i></div></div>
+<header class="wrap top">
+  <a class="brand" href="./"><img src="AppIcon.png" alt="">SpaType</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
+    <a class="lang" href="ko.html" hreflang="ko" lang="ko">한국어</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Typed in the wrong input source? <em>Press Tab.</em></h1>
+      <p class="lede">SpaType is a macOS menu bar app that notices text that only makes sense in another of your input sources, and retypes it in the language you meant.</p>
+      <div class="cta">
+        <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">Download for macOS</a>
+        <a class="btn ghost" href="https://github.com/henrynoowah/SpaType">View source</a>
+      </div>
+      <p class="fine">Free and open source · macOS 13+ · Apple silicon &amp; Intel</p>
+    </div>
+
+    <div class="demo" aria-label="Example: gksrmffh rkqwkrl becomes 한글로 갑자기">
+      <div class="typed"><span class="wrong">gksrmffh rkqwkrl</span><span class="right">한글로 갑자기</span></div>
+      <div class="panel">한글로 갑자기 <kbd>Tab</kbd></div>
+      <div class="keys" aria-hidden="true">
+        <div class="key"><b>S</b><i>ㄴ</i></div>
+        <div class="key"><b>P</b><i>ㅔ</i></div>
+        <div class="key"><b>A</b><i>ㅁ</i></div>
+        <span class="eq">= 넴</span>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Fixes the slip, not just the word</h2>
+      <p class="sub">Not limited to Korean and English: any pair of input sources you have enabled works (en↔ko, en→ja, en↔ru, en↔el …).</p>
+      <div class="grid">
+        <div class="card"><h3>Whole sentences</h3><p>Keep typing after the first detection and the entire sentence is fixed in one go. Typos, numbers and short words in the middle come along.</p></div>
+        <div class="card"><h3>Live detection</h3><p>A word is judged at a space or a short pause. Once a slip is detected, the preview updates on every keystroke and carries over to the next line.</p></div>
+        <div class="card"><h3>Auto-convert</h3><p>When a wrong-source run gets long, it's fixed at the next space without Tab. Off, gentle, normal or eager in Settings.</p></div>
+        <div class="card"><h3>Typo fixing</h3><p>Also fixes spelling in the intended language (<code>rkqwlrl</code> → 갑자기, <code>teh</code> → the) with the spell checker, on-device AI, or both.</p></div>
+        <div class="card"><h3>AI second opinion</h3><p>When nothing was detected and you pause, Apple Intelligence looks at the whole line. It only suggests, never auto-converts. macOS 26+.</p></div>
+        <div class="card"><h3>Stays out of the way</h3><p>A panel that never takes focus and disappears if you keep typing. Tab is only intercepted while the panel is showing.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>It retypes the keys</h2>
+      <p class="sub">Press <kbd>Tab</kbd> (or <kbd>⇧</kbd> twice) and SpaType deletes what you typed, switches the input source, and replays the same physical keys. Your real input method does the composing, so Hangul assembly and Japanese conversion behave exactly as if you'd typed it right the first time.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="sub">Updates install from the menu bar, and your permissions are kept.</p>
+      <ol class="steps">
+        <li><p>Download <code>SpaType-&lt;version&gt;.zip</code> from <a href="https://github.com/henrynoowah/SpaType/releases/latest">Releases</a>, unzip it, and move <code>SpaType.app</code> to Applications.</p></li>
+        <li><p>The app isn't notarized by Apple, so macOS blocks it the first time. <b>Right-click → Open</b>, or click <b>Open Anyway</b> in System Settings → Privacy &amp; Security.</p></li>
+        <li><p>Allow SpaType under <b>Accessibility</b> and <b>Input Monitoring</b>. When the keycap icon in the menu bar turns solid, it's running.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap privacy">
+      <div class="big">On-device.</div>
+      <p>Nothing you type is stored or sent anywhere. The only network access is the update check against GitHub, once a day.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SpaType · <a href="https://github.com/henrynoowah/SpaType/blob/main/LICENSE">MIT License</a></span>
+    <span><b>English</b> · <a href="ko.html" hreflang="ko" lang="ko">한국어</a></span>
+  </div>
+</footer>
+<script>
+// ponytail: asks GitHub for the latest zip so the button downloads it directly; without JS or on API failure it stays a Releases link
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r => r.json()).then(r => {
+  const zip = (r.assets || []).find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  const btn = document.getElementById("dl");
+  btn.href = zip.browser_download_url;
+  btn.textContent += " · " + r.tag_name;
+}).catch(() => {});
+</script>
+</body>
+</html>

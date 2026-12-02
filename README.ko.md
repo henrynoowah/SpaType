@@ -6,7 +6,7 @@
 
 <p align="center">입력 소스를 잘못 두고 친 글자를 알아채서, 원래 치려던 언어로 다시 쳐주는 macOS 메뉴바 앱</p>
 
-<p align="center"><a href="README.md">English</a> · <b>한국어</b></p>
+<p align="center"><a href="https://henrynoowah.github.io/SpaType/ko.html">웹사이트</a> · <a href="README.md">English</a> · <b>한국어</b></p>
 
 > 이름은 한글 사용자가 가장 많이 내는 오타에서 왔어요. "넴"을 영어 자판으로 치면 `spa`.
 
