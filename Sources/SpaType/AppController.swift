@@ -415,7 +415,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Shows an engine suggestion; once typing pauses, the word being typed is fixed too and the model is asked.
     private func show(_ suggestion: Suggestion) {
-        panel.show(withTypoFixes(suggestion), near: CaretLocator.caretRect(), checking: aiFixRunning)
+        panel.show(withTypoFixes(suggestion), near: CaretLocator.caretRect(), aiNote: aiNote)
         typoFixWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.panel.isVisible else { return }
@@ -427,9 +427,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + Prefs.typoFixDelay, execute: work)
     }
 
+    /// The model is checking, or has checked exactly what's shown and changed nothing (fixed words show in green).
+    private var aiNote: String? {
+        if aiFixRunning { return "AI 확인 중" }
+        guard let fix = aiFix, fix.raw == fix.fixed, let base = engineSuggestion(),
+              engine.finishingWord(base).replacement == fix.raw
+        else { return nil }
+        return "AI 확인 완료"
+    }
+
     private func refreshPanel() {
         guard panel.isVisible, let current = acceptableSuggestion() else { return }
-        panel.show(current, near: CaretLocator.caretRect(), checking: aiFixRunning)
+        panel.show(current, near: CaretLocator.caretRect(), aiNote: aiNote)
     }
 
     /// Asks the model about everything typed so far, once typing has paused. One request at a time: an answer

@@ -75,7 +75,8 @@ enum AIJudge {
             let outcome = fixed == nil ? "failed" : fixed == text ? "unchanged"
                 : Engine.isSpellingOnly(text, fixed!) ? "fixed" : "rejected (rewrote more than spelling)"
             let ms = Int(Date().timeIntervalSince(start) * 1000)
-            log.debug("AI fix: \(outcome, privacy: .public) in \(ms)ms: \(text) → \(fixed ?? "-")")
+            log.notice("AI fix: \(outcome, privacy: .public) in \(ms)ms")   // kept in the system log
+            log.debug("AI fix: \(text) → \(fixed ?? "-")")
             return outcome == "fixed" ? fixed : nil
         }
         #endif
