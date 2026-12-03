@@ -23,6 +23,7 @@ func selfTest(writingTo path: String) -> Int32 {
     check("'helo' is a near miss", judge.plausibility(of: "helo", language: "en") == 0.45, judge.suggestions(for: "helo"))
     check("VK G → g", Key.stroke(vk: 0x47, shift: false)?.ascii == "g")
     check("VK Shift+1 → !", Key.stroke(vk: 0x31, shift: true)?.ascii == "!")
+    check("run from the zip, not a package", !Package.isPackaged, Package.familyName ?? "")
     check("keyCode round trip", KeyStroke.from(ascii: "hello").allSatisfy { Key.virtualKeys[$0.keyCode] != nil })
 
     func feed(_ keys: String, current: SourceDescriptor) -> Suggestion? {

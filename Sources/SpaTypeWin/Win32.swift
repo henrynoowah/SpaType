@@ -163,6 +163,24 @@ enum Focus {
     }
 }
 
+// MARK: Package
+
+/// Installed from the Microsoft Store (MSIX) rather than run from the zip.
+enum Package {
+    /// The package family name, or nil when not packaged. Loaded at runtime (kernel32, Windows 8+).
+    static let familyName: String? = {
+        typealias GetName = @convention(c) (UnsafeMutablePointer<UInt32>, UnsafeMutablePointer<WCHAR>?) -> Int32
+        guard let lib = LoadLibraryW(wide("kernel32.dll")), let proc = GetProcAddress(lib, "GetCurrentPackageFamilyName") else { return nil }
+        let getName = unsafeBitCast(proc, to: GetName.self)
+        var length: UInt32 = 0
+        guard getName(&length, nil) == 122 else { return nil }  // ERROR_INSUFFICIENT_BUFFER: packaged (15700 = not packaged)
+        var buffer = [WCHAR](repeating: 0, count: Int(length))
+        guard getName(&length, &buffer) == 0 else { return nil }
+        return String(decoding: buffer.prefix { $0 != 0 }, as: UTF16.self)
+    }()
+    static var isPackaged: Bool { familyName != nil }
+}
+
 // MARK: Diagnostics
 
 /// Opt-in (tray menu), like the Mac app. Records app names, IME readings and errors, never what is typed.
@@ -170,8 +188,13 @@ enum Diagnostics {
     static var enabled = false {
         didSet { if enabled { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } }
     }
-    static let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LOCALAPPDATA"] ?? NSTemporaryDirectory())
-        .appendingPathComponent("SpaType")
+    /// %LOCALAPPDATA%\SpaType. From the Store package, writes there are redirected into the package's own folder,
+    /// so write there directly: that's also a path Explorer can open.
+    static let folder: URL = {
+        let local = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LOCALAPPDATA"] ?? NSTemporaryDirectory())
+        guard let family = Package.familyName else { return local.appendingPathComponent("SpaType") }
+        return ["Packages", family, "LocalCache", "Local", "SpaType"].reduce(local) { $0.appendingPathComponent($1) }
+    }()
     static let file = folder.appendingPathComponent("spatype.log")
 
     static func log(_ line: String) {
