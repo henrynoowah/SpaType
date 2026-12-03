@@ -71,7 +71,20 @@ public struct Suggestion: Equatable {
 
     /// Applied by typing `replacement` as text (from a plain layout, not into Japanese). Otherwise the keys are
     /// replayed through the target's input method, so changing the text (spelling fixes) has no effect.
-    public var typesText: Bool { from.kind == .layout && target.kind != .japaneseRomaji }
+    public var typesText: Bool { from.kind == .layout && target.kind != .japaneseRomaji && !replaysKeys }
+
+    /// Replay the keys through the target's input method instead of typing text: for selected text when the
+    /// current source is already an input method (한), which would catch the typed text.
+    public var replaysKeys = false
+
+    /// Applied over selected text: one delete removes the selection, whatever its length, and nothing is left composing.
+    public func replacingSelection(replayingKeys: Bool) -> Suggestion {
+        Suggestion(
+            from: from, target: target, original: original, preview: preview, deleteCount: 1,
+            replay: replay, replacement: replacement, tailReplay: [], unfixedPreview: unfixedPreview,
+            replaysKeys: replayingKeys
+        )
+    }
 
     /// A spelling fix of `raw` (what accepting would have typed when it was asked) applied word by word, whatever
     /// was typed since. If `raw` ended mid-word and typing went on, that word may have grown: only the words before
@@ -305,6 +318,21 @@ public final class Engine {
     /// A suggestion for arbitrary keystrokes, e.g. a whole line judged outside the engine (the AI second opinion).
     public func suggestion(for strokes: [KeyStroke], from: SourceDescriptor, target: SourceDescriptor) -> Suggestion {
         makeSuggestion(strokes, from: from, target: target)
+    }
+
+    /// Already-typed text the user selected, as the keys that typed it in `from`: judged word by word exactly as if
+    /// it were being typed now (on a scratch engine). Nil unless the whole selection reads as the wrong source.
+    /// The result is typed in full (no syllable left composing); `Suggestion.replacingSelection` makes it replace the selection.
+    public func selectionSuggestion(for strokes: [KeyStroke], from: SourceDescriptor, alternatives: [SourceDescriptor]) -> Suggestion? {
+        let scratch = Engine(layoutRenderer: layoutRenderer, judge: judge)
+        scratch.config = config
+        for stroke in strokes + [KeyStroke(keyCode: USLayout.space, shift: false)] {
+            scratch.type(stroke, current: from, alternatives: alternatives)
+        }
+        // The run must cover every word: "hello dltkdgks" is half intended, so leave it alone.
+        let letters = strokes.filter { !$0.isSpace }.count
+        guard let run = scratch.currentSuggestion(), run.replay.filter({ !$0.isSpace }).count == letters else { return nil }
+        return finishingWord(suggestion(for: strokes, from: from, target: run.target))
     }
 
     private func makeSuggestion(_ all: [KeyStroke], from: SourceDescriptor, target: SourceDescriptor) -> Suggestion {

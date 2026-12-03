@@ -39,9 +39,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var typingPaused = false
     private var typoFixWork: DispatchWorkItem?
 
-    // Double-Shift detection
-    private var shiftPressedCleanly = false
-    private var lastShiftRelease: TimeInterval = 0
+    /// Already-typed text the user selected that reads as the wrong source: shown in the panel, Tab replaces it.
+    private var selection: Suggestion?
+    private var selectionWork: DispatchWorkItem?
     // Tab (and Enter, per Settings) accepts the suggestion; we also swallow the matching key-up.
     private var swallowedUpKey: UInt16?
     /// Keys held back while a correction runs (their key-ups are swallowed too).
@@ -71,6 +71,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // time Tab arrives the engine has seen every key typed before it.
             if self?.interceptAcceptKey(type: type, keyCode: keyCode, flags: flags) == true { return true }
             if type != .keyUp { self?.handle(type: type, keyCode: keyCode, flags: flags) }
+            if type == .leftMouseUp || (type == .keyUp && Self.selectsText(keyCode, flags)) { self?.scheduleSelectionCheck() }
             return false
         }
         startWhenPermitted(prompt: true)
@@ -143,14 +144,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard enabled, !corrector.isBusy else { return }
         switch type {
         case .keyDown: handleKeyDown(keyCode, flags)
-        case .flagsChanged: handleFlagsChanged(keyCode, flags)
         default: resetAll()   // mouse click: caret probably moved
         }
     }
 
     private func handleKeyDown(_ keyCode: UInt16, _ flags: CGEventFlags) {
-        shiftPressedCleanly = false
-        lastShiftRelease = 0
         pauseWork?.cancel()
         pausedSuggestion = nil
         cancelAI()
@@ -237,24 +235,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         staleHits = 0
     }
 
-    private func handleFlagsChanged(_ keyCode: UInt16, _ flags: CGEventFlags) {
-        let isShift = keyCode == 56 || keyCode == 60
-        guard isShift else { shiftPressedCleanly = false; return }
-
-        if flags.contains(.maskShift) {
-            shiftPressedCleanly = flags.intersection([.maskCommand, .maskControl, .maskAlternate]).isEmpty
-        } else if shiftPressedCleanly {
-            shiftPressedCleanly = false
-            let now = ProcessInfo.processInfo.systemUptime
-            if now - lastShiftRelease < 0.4 {
-                lastShiftRelease = 0
-                acceptSuggestion()
-            } else {
-                lastShiftRelease = now
-            }
-        }
-    }
-
     /// A wrong-source run long enough (per Settings) is converted at the word boundary without Tab.
     private func shouldAutoConvert(_ suggestion: Suggestion) -> Bool {
         guard let threshold = Prefs.autoConvert.threshold, suggestion.target.kind != .japaneseRomaji else {
@@ -289,20 +269,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
               panel.isVisible, let accepted = acceptableSuggestion()
         else { return false }
         swallowedUpKey = keyCode
+        // A selection is replaced as it is; Enter doesn't add a line break after it.
+        let replacesSelection = selection != nil
         // Enter ends the word being typed, so it can be spell-fixed too.
-        let suggestion = isEnter ? withAIFix(engine.finishingWord(accepted)) : accepted
+        let suggestion = isEnter && !replacesSelection ? withAIFix(engine.finishingWord(accepted)) : accepted
         // Capture the suggestion now; apply it after the tap callback returns. Enter is then replayed
         // after the fix (through the corrector's held-key queue), so a chat message goes out corrected.
         DispatchQueue.main.async { [weak self] in
             self?.apply(suggestion)
-            if isEnter { self?.corrector.enqueue(KeyStroke(keyCode: keyCode, shift: false)) }
+            if isEnter, !replacesSelection { self?.corrector.enqueue(KeyStroke(keyCode: keyCode, shift: false)) }
         }
         return true
-    }
-
-    private func acceptSuggestion() {
-        guard panel.isVisible, let suggestion = acceptableSuggestion() else { return }
-        apply(suggestion)
     }
 
     private func apply(_ suggestion: Suggestion) {
@@ -319,7 +296,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What accepting would do right now, computed from the engine's current state (not from what the
     /// panel happened to show last), so a just-typed key is never left out or left behind.
     private func acceptableSuggestion() -> Suggestion? {
-        engineSuggestion().map(withTypoFixes)
+        if let selection { return selection }
+        return engineSuggestion().map(withTypoFixes)
     }
 
     /// The suggestion before any pause-time fixes.
@@ -345,6 +323,43 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isExcludedApp: Bool {
         guard let id = frontmostBundleID else { return false }
         return excludedBundlePrefixes.contains { id.hasPrefix($0) }
+    }
+
+    // MARK: - Selected text
+
+    /// Shift+arrows / Home / End / Page keys, or ⌘A: the key-up after a keyboard selection.
+    private static func selectsText(_ keyCode: UInt16, _ flags: CGEventFlags) -> Bool {
+        let moves: Set<UInt16> = [123, 124, 125, 126, 115, 119, 116, 121]
+        return (flags.contains(.maskShift) && moves.contains(keyCode)) || (flags.contains(.maskCommand) && keyCode == 0)
+    }
+
+    /// The app updates its selection after the mouse-up / key-up: look a beat later.
+    private func scheduleSelectionCheck() {
+        selectionWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.checkSelection() }
+        selectionWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    /// Selected text typed in the wrong source ("dltkdgks"): show what it should be; Tab replaces it.
+    /// Read as typed in a plain layout (the current one first), judged like typing.
+    /// ponytail: plain layouts only; selected Hangul back to English needs syllable → key decomposition.
+    private func checkSelection() {
+        guard enabled, !corrector.isBusy, !panel.isVisible, !IsSecureEventInputEnabled(), !isExcludedApp,
+              let current = currentSource, catalog.sources.count > 1,
+              let text = CaretLocator.selectedText(), text.count <= 200, !text.contains(where: \.isNewline)
+        else { return }
+        let layouts = catalog.sources.filter { $0.kind == .layout }
+        for from in layouts.filter({ $0 == current }) + layouts.filter({ $0 != current }) {
+            guard let strokes = KeyStroke.strokes(for: text, in: from, renderer: catalog),
+                  let found = engine.selectionSuggestion(for: strokes, from: from, alternatives: catalog.sources)
+            else { continue }
+            // With 한 already on, typed text would go through the IME: replay the keys through it instead.
+            let suggestion = found.replacingSelection(replayingKeys: current.kind != .layout)
+            selection = suggestion
+            panel.show(suggestion, near: CaretLocator.selectionRect() ?? CaretLocator.caretRect())
+            return
+        }
     }
 
     // MARK: - Panel
@@ -479,6 +494,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func hidePanel() {
+        selection = nil
+        selectionWork?.cancel()
+        selectionWork = nil
         cancelAI()
         pendingShow?.cancel()
         pendingShow = nil

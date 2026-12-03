@@ -86,6 +86,36 @@ enum CaretLocator {
         return text.last
     }
 
+    /// The selected text in the focused field, if any and the app exposes it.
+    static func selectedText() -> String? {
+        let systemWide = AXUIElementCreateSystemWide()
+        guard let element: AXUIElement = copy(systemWide, kAXFocusedUIElementAttribute),
+              let text: String = copy(element, kAXSelectedTextAttribute), !text.isEmpty
+        else { return nil }
+        return text
+    }
+
+    /// Bounds of the selected text (Cocoa coordinates), so the panel sits under the selection, not just the caret.
+    static func selectionRect() -> NSRect? {
+        let systemWide = AXUIElementCreateSystemWide()
+        guard let element: AXUIElement = copy(systemWide, kAXFocusedUIElementAttribute),
+              let rangeValue: AXValue = copy(element, kAXSelectedTextRangeAttribute)
+        else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(rangeValue, .cfRange, &range), range.length > 0,
+              let query = AXValueCreate(.cfRange, &range)
+        else { return nil }
+        var boundsRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element, kAXBoundsForRangeParameterizedAttribute as CFString, query, &boundsRef
+        ) == .success, let boundsRef, CFGetTypeID(boundsRef) == AXValueGetTypeID() else { return nil }
+        var rect = CGRect.zero
+        guard AXValueGetValue(boundsRef as! AXValue, .cgRect, &rect), rect.height > 0,
+              isPlausible(rect, in: elementFrame(element))
+        else { return nil }
+        return toCocoa(rect)
+    }
+
     /// Electron/Chromium apps only build their accessibility tree when asked to.
     static func enableAccessibility(for pid: pid_t) {
         let app = AXUIElementCreateApplication(pid)
