@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaType — 다시 칠 필요 없어요</title>
+<meta name="description" content="입력 소스를 잘못 두고 친 글자를 알아채서, 원래 치려던 언어로 다시 쳐주는 macOS 메뉴바 앱">
+<meta property="og:title" content="SpaType">
+<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. 잘못 친 글을 Tab 한 번으로 바로잡는 macOS 앱.">
+<meta property="og:image" content="https://henrynoowah.github.io/SpaType/AppIcon.png">
+<link rel="icon" href="AppIcon.png">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="board" aria-hidden="true"><div class="plane"><i style="--x:15;--y:6;--d:0s">ㄱ</i><i style="--x:18;--y:4;--d:1.2s">S</i><i style="--x:20;--y:8;--d:2.4s">ㅏ</i><i style="--x:13;--y:9;--d:3.1s">R</i><i style="--x:22;--y:6;--d:4.3s">ㅎ</i><i style="--x:17;--y:10;--d:5.2s">ㄴ</i><i style="--x:11;--y:5;--d:5.9s">K</i><i style="--x:24;--y:9;--d:0.7s">ㅁ</i></div></div>
+<header class="wrap top">
+  <a class="brand" href="ko.html"><img src="AppIcon.png" alt="">SpaType</a>
+  <nav>
+    <a href="#features">기능</a>
+    <a href="#install">설치</a>
+    <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
+    <a class="lang" href="./" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>다시 칠 필요 없어요.<br><em>Tab만 누르세요.</em></h1>
+      <p class="lede">잘못된 입력 소스로 친 글을 알아보고, 원래 언어로 바꿔 쳐주는 macOS 메뉴바 앱.</p>
+      <div class="cta">
+        <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">macOS용 다운로드</a>
+        <a class="btn ghost" href="https://github.com/henrynoowah/SpaType">소스 보기</a>
+      </div>
+      <p class="fine">무료 오픈소스 · macOS 13 이상 · Apple silicon &amp; Intel</p>
+    </div>
+
+    <div class="demo" aria-label="예시: gksrmffh rkqwkrl 이 한글로 갑자기 로 바뀜">
+      <div class="typed"><span class="wrong">gksrmffh rkqwkrl</span><span class="right">한글로 갑자기</span></div>
+      <div class="panel">한글로 갑자기 <kbd>Tab</kbd></div>
+      <div class="keys" aria-hidden="true">
+        <div class="key"><b>S</b><i>ㄴ</i></div>
+        <div class="key"><b>P</b><i>ㅔ</i></div>
+        <div class="key"><b>A</b><i>ㅁ</i></div>
+        <span class="eq">= 넴</span>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>단어 하나가 아니라 실수 전체를 고쳐요</h2>
+      <p class="sub">한영만 다루는 게 아니라, 시스템에 켜둔 입력 소스끼리라면 어떤 조합이든 감지해요 (en↔ko, en→ja, en↔ru, en↔el …). 이름은 "넴"을 영어 자판으로 치면 나오는 <code>spa</code>에서 왔어요.</p>
+      <div class="grid">
+        <div class="card"><h3>문장 단위 교정</h3><p>첫 감지 후 계속 쳐도 문장 전체를 모아 한 번에 고쳐요. 중간 오타, 숫자, 짧은 단어도 함께 묶어요.</p></div>
+        <div class="card"><h3>실시간 감지</h3><p>스페이스나 잠깐 멈췄을 때 판정하고, 한 번 감지된 뒤에는 키를 칠 때마다 미리보기가 바뀌어요. Enter로 다음 줄로 넘어가도 이어서 감지해요.</p></div>
+        <div class="card"><h3>자동 변환</h3><p>잘못 친 글이 길어지면 Tab 없이 스페이스에서 바로 바꿔요. 설정에서 끄기 / 약하게 / 보통 / 강하게로 조절해요.</p></div>
+        <div class="card"><h3>오타 교정</h3><p>원래 언어의 오타도 같이 고쳐요 (<code>rkqwlrl</code> → 갑자기, <code>teh</code> → the). 맞춤법 검사기, 기기 안 AI, 또는 둘 다.</p></div>
+        <div class="card"><h3>AI 문맥 판정</h3><p>감지가 안 된 문장에서 잠깐 멈추면 Apple Intelligence가 문장 전체를 한 번 더 봐요. 제안만 하고 자동으로 바꾸진 않아요. macOS 26 이상.</p></div>
+        <div class="card"><h3>방해하지 않는 UI</h3><p>포커스를 뺏지 않는 패널. 무시하고 계속 치면 사라져요. Tab은 패널이 떠 있을 때만 가로채요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>키를 다시 쳐요</h2>
+      <p class="sub"><kbd>Tab</kbd>(또는 <kbd>⇧</kbd> 두 번)을 누르면 친 글자를 지우고 → 입력 소스를 바꾸고 → 같은 키를 다시 쳐요. 완성된 텍스트를 붙여넣는 게 아니라서 한글 조합이나 일본어 변환은 실제 입력기가 그대로 처리해요.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>설치</h2>
+      <p class="sub">새 버전은 메뉴바에서 바로 설치되고, 권한은 그대로 유지돼요.</p>
+      <ol class="steps">
+        <li><p><a href="https://github.com/henrynoowah/SpaType/releases/latest">Releases</a>에서 <code>SpaType-&lt;버전&gt;.zip</code>을 받아 압축을 풀고, <code>SpaType.app</code>을 응용 프로그램 폴더로 옮겨요.</p></li>
+        <li><p>Apple 공증을 받지 않은 앱이라 처음 열 때 macOS가 막아요. <b>우클릭 → 열기</b>를 누르거나, 시스템 설정 → 개인정보 보호 및 보안에서 <b>그래도 열기</b>를 눌러요.</p></li>
+        <li><p><b>손쉬운 사용</b>과 <b>입력 모니터링</b>에서 SpaType을 허용해요. 메뉴바의 키캡 아이콘이 선명해지면 동작 중이에요.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap privacy">
+      <div class="big">온디바이스.</div>
+      <p>입력 내용은 저장하지도, 내보내지도 않아요. 네트워크는 하루 한 번 GitHub에서 업데이트를 확인할 때만 써요.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SpaType · <a href="https://github.com/henrynoowah/SpaType/blob/main/LICENSE">MIT License</a></span>
+    <span><a href="./" hreflang="en" lang="en">English</a> · <b>한국어</b></span>
+  </div>
+</footer>
+<script>
+// ponytail: asks GitHub for the latest zip so the button downloads it directly; without JS or on API failure it stays a Releases link
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r => r.json()).then(r => {
+  const zip = (r.assets || []).find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  const btn = document.getElementById("dl");
+  btn.href = zip.browser_download_url;
+  btn.textContent += " · " + r.tag_name;
+}).catch(() => {});
+</script>
+</body>
+</html>
