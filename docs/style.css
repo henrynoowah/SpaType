@@ -63,6 +63,9 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 6p
 .btn:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--key-edge); }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
 .fine { font-size: 14px; color: var(--muted); margin-top: 14px; }
+.beta { display: inline-block; vertical-align: middle; font-size: .45em; font-weight: 600; letter-spacing: .02em; padding: .25em .7em; border-radius: 999px; background: var(--accent); color: #fff; }
+#windows .fine { max-width: 720px; }
+.btn .beta { font-size: .72em; margin-left: 4px; }
 
 /* the demo: wrong text, keycaps, suggestion panel */
 .demo { display: grid; gap: 18px; justify-items: start; }

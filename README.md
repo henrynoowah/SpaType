@@ -36,6 +36,17 @@ The app is universal: it runs on both Apple silicon and Intel Macs.
 
 When a new version is out, the menu bar menu shows **SpaType <version> 설치…** (install). It downloads the release, checks its signature, swaps it in and relaunches; permissions are kept.
 
+## Windows (beta)
+
+A tray app for the Microsoft Korean IME: it detects text typed in the wrong 한/영 mode and **Tab** fixes it. It shares the engine (`SpaTypeCore`) with the Mac app; the Windows code is in `Sources/SpaTypeWin/`.
+
+1. Download `SpaType-Windows-<version>.zip` from the [Windows pre-releases](https://github.com/henrynoowah/SpaType/releases?q=windows&expanded=true), unzip it anywhere and run `SpaTypeWin.exe` (keep the DLLs next to it). It isn't signed: on SmartScreen click **More info → Run anyway**.
+2. The tray menu has on/off, start at sign-in, an opt-in diagnostic log (never records what you type), and links for updates and bug reports.
+
+The beta does 한↔영 detection and Tab only (no auto-convert, typo fixing, AI, selection fixing, other languages or auto-update). Without a caret from the app (Chrome, Electron) the panel shows near the mouse; windows running as administrator are out of reach.
+
+Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. A `windows-v<version>` tag, matching `version` in `Sources/SpaTypeWin/Controller.swift`, publishes a GitHub **pre-release**; it must stay one, since the Mac updater installs the first zip of the latest release.
+
 ## Requirements
 
 - macOS 13 or later

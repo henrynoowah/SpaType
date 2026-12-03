@@ -36,6 +36,17 @@ Apple silicon과 Intel Mac 모두 지원하는 유니버설 앱이에요.
 
 새 버전이 나오면 메뉴바 메뉴에 **SpaType <버전> 설치…**가 떠요. 누르면 받아서 서명을 확인하고 교체한 뒤 다시 실행해요. 권한은 그대로 유지돼요.
 
+## Windows (베타)
+
+Microsoft 한국어 입력기용 트레이 앱이에요. 한/영 모드를 잘못 두고 친 글을 감지하고, **Tab**으로 고쳐요. 엔진(`SpaTypeCore`)은 맥 앱과 같이 쓰고, 윈도우 코드는 `Sources/SpaTypeWin/`에 있어요.
+
+1. [Windows pre-release](https://github.com/henrynoowah/SpaType/releases?q=windows&expanded=true)에서 `SpaType-Windows-<버전>.zip`을 받아 원하는 곳에 풀고 `SpaTypeWin.exe`를 실행해요 (DLL은 같은 폴더에 두세요). 서명하지 않은 앱이라 SmartScreen이 뜨면 **추가 정보 → 실행**을 눌러요.
+2. 트레이 메뉴에서 켜기/끄기, 로그인할 때 실행, 진단 기록(켤 때만, 입력 내용은 기록 안 함), 새 버전 확인과 문제 알리기를 쓸 수 있어요.
+
+베타는 한↔영 감지와 Tab 교정만 돼요 (자동 변환, 오타 교정, AI, 선택해서 바꾸기, 다른 언어, 자동 업데이트는 아직 없음). 앱이 커서 위치를 알려주지 않으면(Chrome, Electron) 패널이 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.
+
+빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`과 같은 `windows-v<버전>` 태그를 올리면 GitHub **pre-release**로 배포돼요. 맥 업데이터가 최신 릴리스의 첫 zip을 설치하므로 반드시 pre-release여야 해요.
+
 ## 요구 사항
 
 - macOS 13 이상

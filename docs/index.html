@@ -19,6 +19,7 @@
   <nav>
     <a href="#features">기능</a>
     <a href="#install">설치</a>
+    <a href="#windows">Windows</a>
     <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
     <a class="lang" href="en.html" hreflang="en" lang="en">English</a>
   </nav>
@@ -31,9 +32,9 @@
       <p class="lede">잘못된 입력 소스로 친 글을 알아보고, 원래 언어로 바꿔 쳐주는 macOS 메뉴바 앱.</p>
       <div class="cta">
         <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">macOS용 다운로드</a>
-        <a class="btn ghost" href="https://github.com/henrynoowah/SpaType">소스 보기</a>
+        <a class="btn ghost" id="windl" href="#windows">Windows <span class="beta">베타</span></a>
       </div>
-      <p class="fine">무료 오픈소스 · macOS 13 이상 · Apple silicon &amp; Intel</p>
+      <p class="fine">무료 오픈소스 · macOS 13 이상 · Apple silicon &amp; Intel · Windows 10 이상 (베타)</p>
     </div>
 
     <div class="demo" aria-label="예시: gksrmffh rkqwkrl 이 한글로 갑자기 로 바뀜">
@@ -98,6 +99,20 @@
     </div>
   </section>
 
+  <section id="windows">
+    <div class="wrap">
+      <h2>Windows <span class="beta">베타</span></h2>
+      <p class="sub">Microsoft 한국어 입력기에서 한↔영을 잘못 두고 친 글을 고쳐요. 아직 써 본 사람이 많지 않은 베타라서, 써 보고 알려 주시면 큰 도움이 돼요.</p>
+      <ol class="steps">
+        <li><p><a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a>에서 <code>SpaType-Windows-&lt;버전&gt;.zip</code>을 받아 원하는 곳에 압축을 풀어요. 폴더 안 파일은 모두 함께 두세요.</p></li>
+        <li><p><code>SpaTypeWin.exe</code>를 실행해요. 서명하지 않은 앱이라 SmartScreen이 막으면 <b>추가 정보 → 실행</b>을 눌러요.</p></li>
+        <li><p>작업 표시줄 트레이에 아이콘이 생기면 동작 중이에요. 트레이 메뉴에서 <b>로그인할 때 실행</b>을 켤 수 있어요.</p></li>
+      </ol>
+      <p class="fine">베타에서는 한↔영 감지와 Tab 교정만 돼요. 자동 변환, 오타 교정, AI, 선택해서 바꾸기, 다른 언어, 자동 업데이트는 아직 없어요. Chrome·Electron 앱에서는 패널이 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.</p>
+      <p class="fine">문제가 있으면 <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub 이슈</a>로 알려 주세요. 트레이 메뉴에서 <b>진단 기록 남기기</b>를 켜고 다시 해 본 뒤, <b>진단 기록 열기</b>로 나오는 파일을 첨부해 주세요. 입력한 내용은 기록되지 않아요.</p>
+    </div>
+  </section>
+
   <section id="privacy">
     <div class="wrap privacy">
       <div class="big">온디바이스.</div>
@@ -120,6 +135,16 @@ fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r
   const btn = document.getElementById("dl");
   btn.href = zip.browser_download_url;
   btn.textContent += " · " + r.tag_name;
+}).catch(() => {});
+</script>
+<script>
+// ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
+  const rel = list.find(r => r.tag_name.startsWith("windows-v"));
+  const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);
+  document.getElementById("windl").insertAdjacentText("beforeend", " · " + rel.tag_name.slice("windows-v".length));
 }).catch(() => {});
 </script>
 </body>

@@ -19,6 +19,7 @@
   <nav>
     <a href="#features">Features</a>
     <a href="#install">Install</a>
+    <a href="#windows">Windows</a>
     <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
     <a class="lang" href="./" hreflang="ko" lang="ko">한국어</a>
   </nav>
@@ -31,9 +32,9 @@
       <p class="lede">SpaType is a macOS menu bar app that notices text that only makes sense in another of your input sources, and retypes it in the language you meant.</p>
       <div class="cta">
         <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">Download for macOS</a>
-        <a class="btn ghost" href="https://github.com/henrynoowah/SpaType">View source</a>
+        <a class="btn ghost" id="windl" href="#windows">Windows <span class="beta">beta</span></a>
       </div>
-      <p class="fine">Free and open source · macOS 13+ · Apple silicon &amp; Intel</p>
+      <p class="fine">Free and open source · macOS 13+ · Apple silicon &amp; Intel · Windows 10+ (beta)</p>
     </div>
 
     <div class="demo" aria-label="Example: gksrmffh rkqwkrl becomes 한글로 갑자기">
@@ -98,6 +99,20 @@
     </div>
   </section>
 
+  <section id="windows">
+    <div class="wrap">
+      <h2>Windows <span class="beta">beta</span></h2>
+      <p class="sub">Fixes text typed in the wrong 한/영 mode of the Microsoft Korean IME. Few people have tried it yet, so reports help a lot.</p>
+      <ol class="steps">
+        <li><p>Download <code>SpaType-Windows-&lt;version&gt;.zip</code> from <a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a> and unzip it anywhere. Keep the files in the folder together.</p></li>
+        <li><p>Run <code>SpaTypeWin.exe</code>. It isn't signed, so if SmartScreen stops it, click <b>More info → Run anyway</b>.</p></li>
+        <li><p>When its icon shows up in the taskbar tray, it's running. Turn on <b>로그인할 때 실행</b> (start at sign-in) in the tray menu.</p></li>
+      </ol>
+      <p class="fine">The beta does 한↔영 detection and Tab only. No auto-convert, typo fixing, AI, selection fixing, other languages or auto-update yet. In Chrome and Electron apps the panel appears near the mouse, and it doesn't work in windows running as administrator.</p>
+      <p class="fine">Something off? Open a <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub issue</a>. Turn on <b>진단 기록 남기기</b> (diagnostic log) in the tray menu, try again, and attach the file from <b>진단 기록 열기</b>. It never records what you type.</p>
+    </div>
+  </section>
+
   <section id="privacy">
     <div class="wrap privacy">
       <div class="big">On-device.</div>
@@ -120,6 +135,16 @@ fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r
   const btn = document.getElementById("dl");
   btn.href = zip.browser_download_url;
   btn.textContent += " · " + r.tag_name;
+}).catch(() => {});
+</script>
+<script>
+// ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
+  const rel = list.find(r => r.tag_name.startsWith("windows-v"));
+  const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);
+  document.getElementById("windl").insertAdjacentText("beforeend", " · " + rel.tag_name.slice("windows-v".length));
 }).catch(() => {});
 </script>
 </body>
