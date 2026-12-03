@@ -94,6 +94,33 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.deleteCount, 10)
     }
 
+    func testStrokesForTextReadBackFromTheLayout() {
+        XCTAssertEqual(KeyStroke.strokes(for: "dltkdgks", in: en, renderer: FakeLayouts()), KeyStroke.from(ascii: "dltkdgks"))
+        XCTAssertEqual(KeyStroke.strokes(for: "Hi there", in: en, renderer: FakeLayouts()), KeyStroke.from(ascii: "Hi there"))
+        XCTAssertEqual(KeyStroke.strokes(for: "привет", in: ru, renderer: FakeLayouts()), KeyStroke.from(ascii: "ghbdtn"))
+        XCTAssertNil(KeyStroke.strokes(for: "이상한", in: en, renderer: FakeLayouts()))
+    }
+
+    func testSelectionSuggestion() {
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge())
+        let keys = { KeyStroke.from(ascii: $0) }
+
+        let s = engine.selectionSuggestion(for: keys("dltkdgks"), from: en, alternatives: [en, ko])
+        XCTAssertEqual(s?.target, ko)
+        XCTAssertEqual(s?.preview, "이상한")
+        XCTAssertEqual(s?.replacement, "이상한")   // typed in full, nothing left composing
+
+        let selected = s!.replacingSelection(replayingKeys: false)
+        XCTAssertEqual(selected.deleteCount, 1)   // one delete removes the selection
+        XCTAssertTrue(selected.tailReplay.isEmpty)
+        XCTAssertTrue(selected.typesText)
+        XCTAssertFalse(s!.replacingSelection(replayingKeys: true).typesText)   // 한 already on: replay through the IME
+
+        XCTAssertEqual(engine.selectionSuggestion(for: keys("dhsmf skfTlrk"), from: en, alternatives: [en, ko])?.preview, "오늘 날씨가")
+        XCTAssertNil(engine.selectionSuggestion(for: keys("hello world"), from: en, alternatives: [en, ko]))
+        XCTAssertNil(engine.selectionSuggestion(for: keys("hello dltkdgks"), from: en, alternatives: [en, ko]))   // half intended
+    }
+
     func typed(_ text: String, spellFix: Bool) -> Engine {
         let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge())
         engine.config.spellFix = spellFix

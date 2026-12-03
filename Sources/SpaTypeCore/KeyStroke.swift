@@ -25,6 +25,25 @@ public struct KeyStroke: Hashable, CustomStringConvertible {
     public static func from(ascii text: String) -> [KeyStroke] {
         text.compactMap { USLayout.stroke(for: $0) }
     }
+
+    /// The keys that type `text` in a plain layout, read back from the layout itself (so it works for ABC, Russian …).
+    /// Nil when a character isn't on the layout. Used for text that was already typed, e.g. a selection.
+    public static func strokes(for text: String, in source: SourceDescriptor, renderer: LayoutRendering) -> [KeyStroke]? {
+        var keys: [Character: KeyStroke] = [:]
+        for code in USLayout.table.keys.sorted() {
+            for shift in [false, true] {
+                let stroke = KeyStroke(keyCode: code, shift: shift)
+                let typed = renderer.render([stroke], in: source)
+                if typed.count == 1, let character = typed.first, keys[character] == nil { keys[character] = stroke }
+            }
+        }
+        var strokes: [KeyStroke] = []
+        for character in text {
+            guard let stroke = keys[character] else { return nil }
+            strokes.append(stroke)
+        }
+        return strokes
+    }
 }
 
 public enum USLayout {

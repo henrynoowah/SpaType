@@ -10,7 +10,7 @@
 
 > The name comes from the most common typo Korean users make: type "넴" ("yep") with the keyboard still in English and you get `spa`.
 
-`gksrmffh rkqwkrl` → **한글로 갑자기**. When SpaType sees text that only makes sense in another of your enabled input sources, it shows the fixed version next to the caret. Press **Tab** (or **Shift twice**) and it deletes what you typed, switches the input source, and replays the same keys.
+`gksrmffh rkqwkrl` → **한글로 갑자기**. When SpaType sees text that only makes sense in another of your enabled input sources, it shows the fixed version next to the caret. Press **Tab** and it deletes what you typed, switches the input source, and replays the same keys.
 
 It isn't limited to Korean and English. Any pair of input sources you have enabled works (en↔ko, en→ja, en↔ru, en↔el …).
 
@@ -21,6 +21,7 @@ It isn't limited to Korean and English. Any pair of input sources you have enabl
 - **Auto-convert**: once a wrong-source run gets long (16 keys by default), it's fixed at the next space without Tab; keys typed meanwhile are replayed in the new source. Adjust it in menu → **설정…** (Settings): off / gentle (24) / normal (16) / eager (10), with a reset-to-defaults button. With a suggestion showing, **Enter** fixes the text and then still types Enter (toggle in Settings).
 - **Typo fixing**: while fixing the input source, also fixes spelling in the intended language (`rkqwlrl` → 갑자기, `teh` → the). Pick Off / Spell checker (instant) / AI (on pause, better for Korean) / Both in Settings. Only finished words are fixed; accepting with Enter finishes the word being typed too. Only applies when you typed in a plain layout; not when converting to Japanese or starting from the Korean input method.
 - **AI second opinion** (optional): when nothing was detected and you pause, Apple's on-device model (Apple Intelligence) looks at the whole line. It only suggests, never auto-converts. Needs macOS 26+, Apple Silicon and Apple Intelligence on; toggle in Settings.
+- **Fix a selection**: select text you already typed (`dltkdgks`) by dragging or double-clicking, and the panel shows `이상한`. Press **Tab** to replace the selection and switch the input source. Works for text typed in a plain layout (ABC etc.).
 - **Common slips**: short Korean replies like `spa` (넴), `spq` (넵), `sp` (네), `dmd` (응) and `gjf` (헐) are suggested even when they happen to be English words.
 - **Stays out of the way**: a panel that never takes focus and disappears if you keep typing. Tab is only intercepted while the panel is showing.
 - **On-device**: nothing you type is stored or sent anywhere. The only network access is the update check (GitHub, once a day).
@@ -70,7 +71,7 @@ Key events (event tap — only Tab is intercepted, and only while the panel is u
   → suggest when it's nonsense in the current source but makes sense in another
   → consecutive words form one run (gksrmffh rkqwkrl qkRuTdmf Eo → fixed at once)
   → show a non-activating panel under the caret
-  → Tab or ⇧⇧: Backspace × N → TISSelectInputSource → replay the same keyCodes
+  → Tab: Backspace × N → TISSelectInputSource → replay the same keyCodes
 ```
 
 Corrections **replay keys** instead of inserting finished text, so Hangul composition and Japanese conversion are handled by the real system IME. When switching to Japanese the space (conversion key) is left out, so the text stays as composing hiragana; press Space to convert or Return to commit.
@@ -86,7 +87,7 @@ Corrections **replay keys** instead of inserting finished text, so Hangul compos
 | `Sources/SpaType/CaretLocator.swift` | Caret position via Accessibility (enables AXManualAccessibility for Electron) |
 | `Sources/SpaType/SuggestionPanel.swift` | Translucent panel that never takes focus |
 | `Sources/SpaType/Corrector.swift` | Delete → switch → replay |
-| `Sources/SpaType/AppController.swift` | Event routing, Tab / ⇧⇧ accept, menu bar |
+| `Sources/SpaType/AppController.swift` | Event routing, Tab accept, selected-text conversion, menu bar |
 
 ## Safeguards
 
