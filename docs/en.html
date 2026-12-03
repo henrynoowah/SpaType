@@ -138,8 +138,9 @@ fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r
 }).catch(() => {});
 </script>
 <script>
-// On Windows the Windows download is the main button and downloads the zip directly; elsewhere it stays a link to
-// the #windows section (setup steps), and the Mac button stays first. Without JS: Mac first, as written.
+// On Windows the intro describes the Windows app, and the Windows download is the main button and downloads the zip
+// directly. Elsewhere it stays a link to the #windows section (setup steps) and the Mac button stays first.
+// Without JS: Mac first, as written.
 const onWindows = /^win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 const winBtn = document.getElementById("windl");
 if (onWindows) {
@@ -148,6 +149,7 @@ if (onWindows) {
   macBtn.classList.add("ghost");
   macBtn.before(winBtn);
   winBtn.firstChild.textContent = "Download for Windows ";
+  document.querySelector(".lede").textContent = "SpaType for Windows (beta) is a tray app that notices text typed in the wrong 한/영 mode of the Korean IME, and retypes it in the language you meant.";
 }
 // ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
 fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
