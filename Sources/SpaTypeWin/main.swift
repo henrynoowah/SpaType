@@ -1,0 +1,62 @@
+// SpaType for Windows (beta): tray app. Notices text typed in the wrong 한/영 mode, shows the fix under the caret,
+// and Tab applies it. Shares SpaTypeCore (the engine) with the Mac app.
+//
+// `SpaTypeWin.exe --selftest <file>` checks the spell checker and the engine on this machine (used by CI).
+import Foundation
+import SpaTypeCore
+import WinSDK
+
+_ = CoInitializeEx(nil, DWORD(0x2))  // COINIT_APARTMENTTHREADED, for the spell checker
+_ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT(bitPattern: -4))  // per-monitor v2: real caret coordinates
+
+/// Runs the checks that need real Windows, writes the results to `path`, and returns the number of failures.
+func selfTest(writingTo path: String) -> Int32 {
+    var lines: [String] = [], failures: Int32 = 0
+    func check(_ name: String, _ ok: Bool, _ detail: Any = "") {
+        lines.append("\(ok ? "ok  " : "FAIL") \(name) \(detail)")
+        if !ok { failures += 1 }
+    }
+    let judge = controller.judge
+    check("en-US spell checker loaded", judge.isAvailable)
+    check("'hello' is English", judge.plausibility(of: "hello", language: "en") >= 0.9, judge.plausibility(of: "hello", language: "en"))
+    check("'gksrmffh' is not", judge.plausibility(of: "gksrmffh", language: "en") <= 0.35, judge.plausibility(of: "gksrmffh", language: "en"))
+    check("'helo' is a near miss", judge.plausibility(of: "helo", language: "en") == 0.45, judge.suggestions(for: "helo"))
+    check("VK G → g", Key.stroke(vk: 0x47, shift: false)?.ascii == "g")
+    check("VK Shift+1 → !", Key.stroke(vk: 0x31, shift: true)?.ascii == "!")
+    check("keyCode round trip", KeyStroke.from(ascii: "hello").allSatisfy { Key.virtualKeys[$0.keyCode] != nil })
+
+    func feed(_ keys: String, current: SourceDescriptor) -> Suggestion? {
+        let engine = Engine(layoutRenderer: USRenderer(), judge: judge)
+        for stroke in KeyStroke.from(ascii: keys) {
+            _ = engine.type(stroke, current: current, alternatives: controller.sources)
+        }
+        return engine.currentSuggestion()
+    }
+    let toKorean = feed("gksrmffh rkqwkrl ", current: controller.english)
+    check("영 'gksrmffh rkqwkrl' → 한글로 갑자기", toKorean?.preview == "한글로 갑자기", toKorean?.preview ?? "nil")
+    check("…typed as text, then 한/영", toKorean?.typesText == true && toKorean?.replacement == "한글로 갑자기 ")
+    check("영 'hello world' is left alone", feed("hello world ", current: controller.english) == nil)
+    let toEnglish = feed("hello world ", current: controller.korean)
+    check("한 'ㅗ디ㅣㅐ 재깅' → hello world", toEnglish?.preview == "hello world", toEnglish?.preview ?? "nil")
+    let replay = toEnglish?.replay ?? []
+    check("…replayed as keys", toEnglish?.typesText == false && !replay.isEmpty && presses(replay).count == 2 * replay.count)
+
+    try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+    return failures
+}
+
+let arguments = CommandLine.arguments
+if arguments.count >= 3, arguments[1] == "--selftest" {
+    exit(selfTest(writingTo: arguments[2]))
+}
+
+// One SpaType at a time (a second copy would double every correction).
+_ = CreateMutexW(nil, false, wide("SpaTypeWin.SingleInstance"))
+if GetLastError() == DWORD(183) { exit(0) }  // ERROR_ALREADY_EXISTS
+
+controller.start()
+var message = MSG()
+while GetMessageW(&message, nil, 0, 0) {
+    TranslateMessage(&message)
+    DispatchMessageW(&message)
+}
