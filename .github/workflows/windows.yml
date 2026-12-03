@@ -1,5 +1,5 @@
-# Windows: runs the engine tests on Windows and builds the SpaTypeWin spike as a downloadable artifact
-# (exe + the Swift runtime DLLs it needs). The macOS release workflow is separate and unchanged.
+# Windows (beta): runs the engine tests on Windows, builds SpaTypeWin, runs its self-test (real Windows spell
+# checker + engine), and uploads exe + icon + Swift runtime DLLs. The macOS release workflow is separate and unchanged.
 name: Windows
 
 on:
@@ -31,9 +31,17 @@ jobs:
           $bin = swift build -c release --show-bin-path
           New-Item -ItemType Directory SpaTypeWin | Out-Null
           Copy-Item "$bin\SpaTypeWin.exe" SpaTypeWin
+          Copy-Item Resources\SpaType.ico SpaTypeWin
           $runtime = Split-Path (where.exe swiftCore.dll | Select-Object -First 1)
           Copy-Item "$runtime\*.dll" SpaTypeWin
           Get-ChildItem SpaTypeWin
+
+      - name: Self-test (spell checker + engine on this Windows)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath SpaTypeWin\SpaTypeWin.exe -ArgumentList '--selftest', "$PWD\selftest.txt" -Wait -PassThru
+          Get-Content -Encoding utf8 selftest.txt
+          if ($p.ExitCode -ne 0) { throw "self-test failed ($($p.ExitCode))" }
 
       - uses: actions/upload-artifact@v4
         with:

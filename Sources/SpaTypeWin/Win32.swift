@@ -1,0 +1,187 @@
+import Foundation
+import SpaTypeCore
+import WinSDK
+
+// MARK: Strings
+
+/// UTF-16, NUL-terminated, for LPCWSTR parameters.
+func wide(_ text: String) -> [WCHAR] { Array(text.utf16) + [0] }
+
+/// A UTF-16 string that lives for the whole run (window class names).
+func wideForever(_ text: String) -> UnsafePointer<WCHAR> {
+    let units = wide(text)
+    let pointer = UnsafeMutablePointer<WCHAR>.allocate(capacity: units.count)
+    pointer.initialize(from: units, count: units.count)
+    return UnsafePointer(pointer)
+}
+
+func rgb(_ r: UInt32, _ g: UInt32, _ b: UInt32) -> COLORREF { r | g << 8 | b << 16 }
+
+// MARK: Keys
+
+enum Key {
+    static let back: UInt16 = 0x08, tab: UInt16 = 0x09, enter: UInt32 = 0x0D, shift: UInt16 = 0x10, hangul: UInt16 = 0x15
+
+    /// Shift, Ctrl, left Alt, Win, Caps Lock: don't end the word on their own. Right Alt is left out on purpose:
+    /// on many Korean keyboards it is the 한/영 key.
+    static let modifiers: Set<UInt32> = [0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4]
+
+    /// Virtual key → the character it types on a US layout. The low-level hook sees physical keys before the IME,
+    /// so this holds in 한 mode too, and maps straight onto SpaTypeCore's `KeyStroke`.
+    static let characters: [UInt32: Character] = {
+        var map: [UInt32: Character] = [
+            0x20: " ", 0xBA: ";", 0xBB: "=", 0xBC: ",", 0xBD: "-", 0xBE: ".", 0xBF: "/", 0xC0: "`",
+            0xDB: "[", 0xDC: "\\", 0xDD: "]", 0xDE: "'",
+        ]
+        for vk in UInt32(0x41)...0x5A { map[vk] = Character(Unicode.Scalar(vk + 0x20)!) }  // A–Z → a–z
+        for vk in UInt32(0x30)...0x39 { map[vk] = Character(Unicode.Scalar(vk)!) }  // 0–9
+        return map
+    }()
+
+    static func stroke(vk: UInt32, shift: Bool) -> KeyStroke? {
+        guard let character = characters[vk], let base = KeyStroke.from(ascii: String(character)).first else { return nil }
+        return KeyStroke(keyCode: base.keyCode, shift: shift)
+    }
+
+    /// `KeyStroke.keyCode` → virtual key, for replaying keys through the IME.
+    static let virtualKeys: [UInt16: UInt16] = {
+        var map: [UInt16: UInt16] = [:]
+        for (vk, character) in characters {
+            if let stroke = KeyStroke.from(ascii: String(character)).first { map[stroke.keyCode] = UInt16(vk) }
+        }
+        return map
+    }()
+}
+
+/// Shift / Ctrl / Alt … held right now. Called from the hook, where this already includes earlier key-downs.
+func isDown(_ vk: Int32) -> Bool { GetAsyncKeyState(vk) < 0 }
+
+// MARK: Sending input
+
+func keyInput(_ vk: UInt16, up: Bool) -> INPUT {
+    var input = INPUT()
+    input.type = DWORD(1)  // INPUT_KEYBOARD
+    input.ki.wVk = vk
+    input.ki.wScan = WORD(truncatingIfNeeded: MapVirtualKeyW(UINT(vk), 0))  // MAPVK_VK_TO_VSC
+    input.ki.dwFlags = up ? 0x2 : 0  // KEYEVENTF_KEYUP
+    return input
+}
+
+func press(_ vk: UInt16, shift: Bool = false) -> [INPUT] {
+    let key = [keyInput(vk, up: false), keyInput(vk, up: true)]
+    return shift ? [keyInput(Key.shift, up: false)] + key + [keyInput(Key.shift, up: true)] : key
+}
+
+/// The keys of `strokes`, as presses the IME composes exactly as if typed by hand.
+func presses(_ strokes: [KeyStroke]) -> [INPUT] {
+    strokes.flatMap { stroke in Key.virtualKeys[stroke.keyCode].map { press($0, shift: stroke.shift) } ?? [] }
+}
+
+/// `text` as Unicode characters (KEYEVENTF_UNICODE): lands as-is, whatever the IME mode.
+func typing(_ text: String) -> [INPUT] {
+    text.utf16.flatMap { unit in
+        [false, true].map { up in
+            var input = INPUT()
+            input.type = DWORD(1)
+            input.ki.wScan = unit
+            input.ki.dwFlags = 0x4 | (up ? 0x2 : 0)
+            return input
+        }
+    }
+}
+
+/// One SendInput call: Windows inserts the whole batch without the user's keys landing in between.
+func send(_ inputs: [INPUT]) {
+    var inputs = inputs
+    let sent = SendInput(UINT(inputs.count), &inputs, Int32(MemoryLayout<INPUT>.size))
+    if sent != inputs.count { Diagnostics.log("SendInput sent \(sent)/\(inputs.count), error \(GetLastError())") }
+}
+
+// MARK: The focused window
+
+enum Focus {
+    static func threadInfo() -> GUITHREADINFO? {
+        var info = GUITHREADINFO()
+        info.cbSize = DWORD(MemoryLayout<GUITHREADINFO>.size)
+        return GetGUIThreadInfo(0, &info) ? info : nil  // 0 = the foreground thread
+    }
+
+    static var window: HWND? { threadInfo()?.hwndFocus ?? GetForegroundWindow() }
+
+    /// The foreground app's keyboard layout is Korean (Microsoft IME 한/영 lives inside it).
+    static var koreanLayout: Bool {
+        let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nil))
+        return UInt(bitPattern: layout) & 0xFFFF == 0x0412
+    }
+
+    /// Loaded at runtime: the IMM module isn't linked by default.
+    private typealias GetDefaultIMEWnd = @convention(c) (HWND?) -> HWND?
+    private static let getDefaultIMEWnd: GetDefaultIMEWnd? = {
+        guard let lib = LoadLibraryW(wide("imm32.dll")), let proc = GetProcAddress(lib, "ImmGetDefaultIMEWnd") else { return nil }
+        return unsafeBitCast(proc, to: GetDefaultIMEWnd.self)
+    }()
+
+    /// 한 (true) or 영 (false) in the focused window, or nil when it can't be read (elevated or frozen app, no IME).
+    /// Asked through WM_IME_CONTROL, the usual cross-process way.
+    /// ponytail: some TSF apps may misreport; the Mac app double-checks against the caret, add that if betas report it.
+    static func hangulMode() -> Bool? {
+        guard let window, let ime = getDefaultIMEWnd?(window) else { return nil }
+        func control(_ command: WPARAM) -> UInt? {
+            var result: DWORD_PTR = 0
+            // WM_IME_CONTROL with SMTO_ABORTIFHUNG: never hang on a frozen app.
+            return SendMessageTimeoutW(ime, 0x283, command, 0, 0x2, 100, &result) != 0 ? UInt(result) : nil
+        }
+        // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_HANGUL = 1)
+        guard let open = control(0x5), let conversion = control(0x1) else { return nil }
+        return open != 0 && conversion & 1 != 0
+    }
+
+    /// A classic password box (Edit with ES_PASSWORD). Browser password fields aren't visible this way.
+    static var isPasswordField: Bool {
+        guard let window = threadInfo()?.hwndFocus else { return false }
+        return GetWindowLongW(window, -16) & 0x20 != 0  // GWL_STYLE, ES_PASSWORD
+    }
+
+    /// Bottom-left of the caret on screen, or nil when the app doesn't report one (Chrome, Electron …).
+    static func caret() -> POINT? {
+        guard let info = threadInfo(), let window = info.hwndCaret else { return nil }
+        var point = POINT(x: info.rcCaret.left, y: info.rcCaret.bottom)
+        return ClientToScreen(window, &point) ? point : nil
+    }
+
+    /// File name of the foreground app's exe, lowercased ("code.exe").
+    static func exeName() -> String {
+        var pid: DWORD = 0
+        GetWindowThreadProcessId(GetForegroundWindow(), &pid)
+        guard let process = OpenProcess(DWORD(0x1000), false, pid) else { return "" }  // PROCESS_QUERY_LIMITED_INFORMATION
+        defer { CloseHandle(process) }
+        var buffer = [WCHAR](repeating: 0, count: 1024)
+        var size = DWORD(buffer.count)
+        guard QueryFullProcessImageNameW(process, 0, &buffer, &size) else { return "" }
+        let path = String(decoding: buffer.prefix(Int(size)), as: UTF16.self)
+        return String(path[path.index(after: path.lastIndex(of: "\\") ?? path.startIndex)...]).lowercased()
+    }
+}
+
+// MARK: Diagnostics
+
+/// Opt-in (tray menu), like the Mac app. Records app names, IME readings and errors, never what is typed.
+enum Diagnostics {
+    static var enabled = false {
+        didSet { if enabled { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } }
+    }
+    static let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["LOCALAPPDATA"] ?? NSTemporaryDirectory())
+        .appendingPathComponent("SpaType")
+    static let file = folder.appendingPathComponent("spatype.log")
+
+    static func log(_ line: String) {
+        guard enabled, let data = "\(Date()) \(line)\n".data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: file) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            handle.closeFile()
+        } else {
+            try? data.write(to: file)
+        }
+    }
+}
