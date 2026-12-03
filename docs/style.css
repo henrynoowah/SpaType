@@ -152,6 +152,9 @@ section > .wrap > p.sub { color: var(--muted); margin: 0 0 36px; max-width: 40em
 .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
 
 /* real app screenshots */
+.hero-shot { margin: 0 0 28px; }
+.hero-shot img { display: block; width: 100%; max-width: 640px; height: auto; border-radius: 16px; border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(0,0,0,.18); }
+.hero-shot figcaption { margin-top: 12px; color: var(--muted); font-size: 15.5px; }
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px; }
 .shots figure { margin: 0; }
 .shot {
