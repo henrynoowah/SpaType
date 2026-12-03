@@ -1,0 +1,41 @@
+# Windows: runs the engine tests on Windows and builds the SpaTypeWin spike as a downloadable artifact
+# (exe + the Swift runtime DLLs it needs). The macOS release workflow is separate and unchanged.
+name: Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          branch: swift-6.1-release
+          tag: 6.1-RELEASE
+
+      - name: Engine tests
+        run: swift test
+
+      - name: Build
+        run: swift build -c release --product SpaTypeWin
+
+      - name: Package exe with the Swift runtime
+        shell: pwsh
+        run: |
+          $bin = swift build -c release --show-bin-path
+          New-Item -ItemType Directory SpaTypeWin | Out-Null
+          Copy-Item "$bin\SpaTypeWin.exe" SpaTypeWin
+          $runtime = Split-Path (where.exe swiftCore.dll | Select-Object -First 1)
+          Copy-Item "$runtime\*.dll" SpaTypeWin
+          Get-ChildItem SpaTypeWin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpaTypeWin
+          path: SpaTypeWin
