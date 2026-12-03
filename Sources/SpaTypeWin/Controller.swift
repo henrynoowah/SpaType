@@ -316,11 +316,12 @@ enum Tray {
         if !controller.judge.isAvailable { add("영어 맞춤법 검사기를 찾을 수 없어요", nil, disabled: true) }
         separator()
         add("켜기", .toggle, checked: controller.enabled)
-        add("로그인할 때 실행", .startAtLogin, checked: StartAtLogin.isOn)
+        // From the Store, sign-in start is the package's startup task, which the user controls in Settings.
+        if Package.isPackaged { add("로그인할 때 실행 설정…", .startAtLogin) } else { add("로그인할 때 실행", .startAtLogin, checked: StartAtLogin.isOn) }
         add("진단 기록 남기기", .diagnostics, checked: Diagnostics.enabled)
         if Diagnostics.enabled { add("진단 기록 열기", .openLog) }
         separator()
-        add("새 버전 확인…", .releases)
+        if !Package.isPackaged { add("새 버전 확인…", .releases) }  // the Store updates it
         add("문제 알리기…", .report)
         separator()
         add("종료", .quit)
@@ -337,7 +338,8 @@ enum Tray {
         case .toggle:
             controller.enabled.toggle()
             controller.resetAll()
-        case .startAtLogin: StartAtLogin.isOn.toggle()
+        case .startAtLogin:
+            if Package.isPackaged { open("ms-settings:startupapps") } else { StartAtLogin.isOn.toggle() }
         case .diagnostics: Diagnostics.enabled.toggle()
         case .openLog: open(Diagnostics.file.path)
         case .releases: open("https://github.com/henrynoowah/SpaType/releases")
@@ -354,7 +356,7 @@ enum Tray {
     }
 }
 
-/// HKCU\…\Run, the per-user "start at sign-in" list.
+/// HKCU\…\Run, the per-user "start at sign-in" list. Zip build only: a packaged app's HKCU writes go to a private copy.
 enum StartAtLogin {
     private static let key = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
     private static let name = wide("SpaType")

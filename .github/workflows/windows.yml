@@ -65,6 +65,39 @@ jobs:
           name: SpaTypeWin
           path: SpaTypeWin
 
+      # Microsoft Store package: same files + Resources/Windows (manifest, logos). Unsigned; the Store signs it.
+      # Version: MSIX wants numeric a.b.c.0 (the Store reserves the 4th part), so 0.1.0-beta.N → 0.1.N.0 and a
+      # final 0.1.0 → 0.1.99.0 (patch × 100 + beta number, 99 for the release), which keeps every build increasing.
+      - name: Build MSIX for the Microsoft Store
+        shell: pwsh
+        env:
+          IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME || 'SpaType.Dev' }}
+          PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=SpaType Dev' }}
+          PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME || 'SpaType' }}
+        run: |
+          $v = (Select-String -Path Sources\SpaTypeWin\Controller.swift -Pattern '^let version = "(.*)"').Matches[0].Groups[1].Value
+          $base, $pre = $v -split '-', 2
+          $major, $minor, $patch = $base -split '\.'
+          $beta = if ($pre -match '^beta\.(\d+)$') { [int]$Matches[1] } else { 99 }
+          $env:VERSION = "$major.$minor.$([int]$patch * 100 + $beta).0"
+          New-Item -ItemType Directory msix | Out-Null
+          Copy-Item SpaTypeWin\* msix
+          Copy-Item -Recurse Resources\Windows\Assets msix
+          $manifest = Get-Content -Raw Resources\Windows\AppxManifest.xml
+          foreach ($name in 'IDENTITY_NAME', 'PUBLISHER_DISPLAY_NAME', 'PUBLISHER', 'VERSION') {
+            $manifest = $manifest.Replace("`$$name", [Environment]::GetEnvironmentVariable($name))
+          }
+          Set-Content -Encoding utf8 msix\AppxManifest.xml $manifest
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $makeappx.FullName pack /d msix /p "SpaType-$($env:VERSION).msix" /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }
+          Write-Host "Built SpaType-$($env:VERSION).msix as $env:IDENTITY_NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpaType-msix
+          path: SpaType-*.msix
+
       - name: Publish pre-release
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash

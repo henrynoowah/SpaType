@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest for the Microsoft Store build (.github/workflows/windows.yml fills the $… values).
+  Identity comes from the app's Partner Center page (Product identity): repository variables
+  MSIX_IDENTITY_NAME, MSIX_PUBLISHER, MSIX_PUBLISHER_DISPLAY_NAME. The Store signs the package.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop rescap">
+
+  <Identity Name="$IDENTITY_NAME" Publisher="$PUBLISHER" Version="$VERSION" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>SpaType</DisplayName>
+    <PublisherDisplayName>$PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <!-- 1809+: SetProcessDpiAwarenessContext (per-monitor v2) and the spell checker API are there. -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="ko-KR" />
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <Application Id="SpaType" Executable="SpaTypeWin.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="SpaType"
+        Description="Fixes text typed in the wrong 한/영 mode with one Tab."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- A tray utility: starts at sign-in after the first launch; the user can turn it off in Settings → Apps → Startup. -->
+        <desktop:Extension Category="windows.startupTask" Executable="SpaTypeWin.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="SpaTypeStartup" Enabled="true" DisplayName="SpaType" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- A desktop (Win32) app: keyboard hook, SendInput and the IME query need full trust. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
