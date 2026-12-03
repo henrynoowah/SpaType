@@ -45,7 +45,7 @@ A tray app for the Microsoft Korean IME: it detects text typed in the wrong 한/
 
 The beta does 한↔영 detection and Tab only (no auto-convert, typo fixing, AI, selection fixing, other languages or auto-update). Without a caret from the app (Chrome, Electron) the panel shows near the mouse; windows running as administrator are out of reach.
 
-Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. A `windows-v<version>` tag, matching `version` in `Sources/SpaTypeWin/Controller.swift`, publishes a GitHub **pre-release**; it must stay one, since the Mac updater installs the first zip of the latest release.
+Windows builds are signed under the [code signing policy](CODE_SIGNING_POLICY.md) (free code signing by SignPath.io, certificate by SignPath Foundation; application in progress). Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. A `windows-v<version>` tag, matching `version` in `Sources/SpaTypeWin/Controller.swift`, publishes a GitHub **pre-release**; it must stay one, since the Mac updater installs the first zip of the latest release.
 
 ## Requirements
 

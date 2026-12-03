@@ -197,3 +197,10 @@ footer a { color: var(--muted); }
   .typed .wrong, .panel, .panel kbd, .plane, .plane i, .key, .key b, .key i, .keys .eq { animation: none; }
   .typed .right { display: none; }
 }
+
+/* text pages (privacy policy) */
+.doc { max-width: 760px; padding-block: 24px 72px; }
+.doc h1 { font-size: 38px; letter-spacing: -.02em; margin: 24px 0 6px; }
+.doc h2 { font-size: 22px; margin: 36px 0 8px; }
+.doc li { margin-bottom: 10px; }
+.doc section { margin-top: 64px; padding: 40px 0 0; }
