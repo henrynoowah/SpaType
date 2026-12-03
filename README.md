@@ -6,7 +6,7 @@
 
 <p align="center">A macOS menu bar app that notices when you typed in the wrong input source and retypes it in the language you meant.</p>
 
-<p align="center"><a href="https://henrynoowah.github.io/SpaType/">Website</a> · <b>English</b> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="https://henrynoowah.github.io/SpaType/en.html">Website</a> · <b>English</b> · <a href="README.ko.md">한국어</a></p>
 
 > The name comes from the most common typo Korean users make: type "넴" ("yep") with the keyboard still in English and you get `spa`.
 
