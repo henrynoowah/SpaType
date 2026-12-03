@@ -1,12 +1,20 @@
 # Windows (beta): runs the engine tests on Windows, builds SpaTypeWin, runs its self-test (real Windows spell
 # checker + engine), and uploads exe + icon + Swift runtime DLLs. The macOS release workflow is separate and unchanged.
+#
+# Push a tag like windows-v0.1.0-beta.1 (matching `version` in Sources/SpaTypeWin/Controller.swift) to publish it as a
+# GitHub *pre-release*. It must stay a pre-release: the Mac updater installs the first .zip of releases/latest, and
+# pre-releases are never "latest". (release.yml only reacts to v* tags, so these don't trigger a Mac build.)
 name: Windows
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ['windows-v*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -16,8 +24,15 @@ jobs:
 
       - uses: compnerd/gha-setup-swift@main
         with:
-          branch: swift-6.1-release
-          tag: 6.1-RELEASE
+          swift-version: swift-6.1-release
+          swift-build: 6.1-RELEASE
+
+      - name: Check tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^let version = "\(.*\)"/\1/p' Sources/SpaTypeWin/Controller.swift)"
+          [ "windows-v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME != version $VERSION"; exit 1; }
 
       - name: Engine tests
         run: swift test
@@ -34,6 +49,8 @@ jobs:
           Copy-Item Resources\SpaType.ico SpaTypeWin
           $runtime = Split-Path (where.exe swiftCore.dll | Select-Object -First 1)
           Copy-Item "$runtime\*.dll" SpaTypeWin
+          # App-local VC++ runtime, for PCs without the redistributable installed.
+          Copy-Item C:\Windows\System32\vcruntime140.dll, C:\Windows\System32\vcruntime140_1.dll, C:\Windows\System32\msvcp140.dll SpaTypeWin
           Get-ChildItem SpaTypeWin
 
       - name: Self-test (spell checker + engine on this Windows)
@@ -47,3 +64,15 @@ jobs:
         with:
           name: SpaTypeWin
           path: SpaTypeWin
+
+      - name: Publish pre-release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#windows-v}"
+          ZIP="SpaType-Windows-$VERSION.zip"
+          pwsh -Command "Compress-Archive -Path SpaTypeWin -DestinationPath $ZIP"
+          gh release create "$GITHUB_REF_NAME" "$ZIP" --prerelease --latest=false \
+            --title "SpaType for Windows $VERSION (베타)" --generate-notes
