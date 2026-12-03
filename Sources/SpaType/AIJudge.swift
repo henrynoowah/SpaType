@@ -75,7 +75,8 @@ enum AIJudge {
             let outcome = fixed == nil ? "failed" : fixed == text ? "unchanged"
                 : Engine.isSpellingOnly(text, fixed!) ? "fixed" : "rejected (rewrote more than spelling)"
             let ms = Int(Date().timeIntervalSince(start) * 1000)
-            log.notice("AI fix: \(outcome, privacy: .public) in \(ms)ms")   // kept in the system log
+            // Notice level is kept in the system log, so only when the user opted in (Settings → 진단 기록 남기기).
+            if Prefs.diagnosticLog { log.notice("AI fix: \(outcome, privacy: .public) in \(ms)ms") }
             log.debug("AI fix: \(text) → \(fixed ?? "-")")
             return outcome == "fixed" ? fixed : nil
         }

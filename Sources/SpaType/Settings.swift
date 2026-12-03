@@ -59,12 +59,15 @@ enum Prefs {
     static let typoFixDelayKey = "typoFixDelay"
     static let typoFixDelayDefault = 0.5
     static let typoFixDelayRange = 0.2...2.0
-    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey, typoFixDelayKey]
+    /// Keep each AI typo check's outcome and latency in the system log (never the typed text). Off by default.
+    static let diagnosticLogKey = "diagnosticLog"
+    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey, typoFixDelayKey, diagnosticLogKey]
 
     static var autoConvert: AutoConvert {
         AutoConvert(rawValue: UserDefaults.standard.integer(forKey: autoConvertKey)) ?? AutoConvert.defaultValue
     }
     static var enterAccepts: Bool { UserDefaults.standard.bool(forKey: enterAcceptsKey) }
+    static var diagnosticLog: Bool { UserDefaults.standard.bool(forKey: diagnosticLogKey) }
     static var aiJudge: Bool { UserDefaults.standard.bool(forKey: aiJudgeKey) && AIJudge.isAvailable }
     /// AI modes fall back to the spell checker when the Apple model isn't available.
     static var typoFix: TypoFix {
@@ -80,6 +83,7 @@ enum Prefs {
         UserDefaults.standard.register(defaults: [
             autoConvertKey: AutoConvert.defaultValue.rawValue, enterAcceptsKey: true, aiJudgeKey: true,
             typoFixKey: TypoFix.defaultValue.rawValue, typoFixDelayKey: typoFixDelayDefault,
+            diagnosticLogKey: false,
         ])
     }
 }
@@ -90,6 +94,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.aiJudgeKey) private var aiJudge = true
     @AppStorage(Prefs.typoFixKey) private var typoFix = TypoFix.defaultValue.rawValue
     @AppStorage(Prefs.typoFixDelayKey) private var typoFixDelay = Prefs.typoFixDelayDefault
+    @AppStorage(Prefs.diagnosticLogKey) private var diagnosticLog = false
 
     private var typoCaption: String {
         switch TypoFix(rawValue: typoFix) ?? .defaultValue {
@@ -141,6 +146,11 @@ struct SettingsView: View {
                         Toggle("", isOn: $aiJudge).toggleStyle(.switch).disabled(!AIJudge.isAvailable)
                     }
                 }
+                Section {
+                    row("진단 기록 남기기", "AI 오타 확인 결과와 걸린 시간을 이 Mac의 시스템 로그에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.") {
+                        Toggle("", isOn: $diagnosticLog).toggleStyle(.switch)
+                    }
+                }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
@@ -155,6 +165,7 @@ struct SettingsView: View {
                     aiJudge = true
                     typoFix = TypoFix.defaultValue.rawValue
                     typoFixDelay = Prefs.typoFixDelayDefault
+                    diagnosticLog = false
                 }
             }
             .padding([.horizontal, .bottom], 20)
