@@ -45,7 +45,7 @@ Microsoft 한국어 입력기용 트레이 앱이에요. 한/영 모드를 잘�
 
 베타는 한↔영 감지와 Tab 교정만 돼요 (자동 변환, 오타 교정, AI, 선택해서 바꾸기, 다른 언어, 자동 업데이트는 아직 없음). 앱이 커서 위치를 알려주지 않으면(Chrome, Electron) 패널이 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.
 
-빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`과 같은 `windows-v<버전>` 태그를 올리면 GitHub **pre-release**로 배포돼요. 맥 업데이터가 최신 릴리스의 첫 zip을 설치하므로 반드시 pre-release여야 해요.
+Windows 빌드는 [코드 서명 정책](CODE_SIGNING_POLICY.md)에 따라 서명해요 (SignPath.io 무료 코드 서명, 인증서는 SignPath Foundation, 지금 신청 중). 빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`과 같은 `windows-v<버전>` 태그를 올리면 GitHub **pre-release**로 배포돼요. 맥 업데이터가 최신 릴리스의 첫 zip을 설치하므로 반드시 pre-release여야 해요.
 
 ## 요구 사항
 
