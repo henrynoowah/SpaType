@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  Social preview card (1200×630) for docs/og.png and docs/og-en.png. ?lang=en for English.
+  Render it with any headless browser at 1200×630, e.g. Playwright:
+    npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/og-image.html" docs/og.png
+    npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/og-image.html?lang=en" docs/og-en.png
+  Tokens and shapes follow docs/style.css (light theme).
+-->
+<html lang="ko">
+<meta charset="utf-8">
+<style>
+  :root { --bg: #e9e9ec; --ink: #17171a; --muted: #5d5d66; --key: #232327; --key-edge: #0d0d0f; --key-text: #f4f4f6;
+          --key-sub: #8c8c95; --accent: #2f6bff; --card: #f6f6f8; --line: #d3d3d9; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { background: var(--bg); color: var(--ink); position: relative; word-break: keep-all;
+         font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif; }
+  .board { position: absolute; inset: 0; perspective: 1200px; overflow: hidden;
+           -webkit-mask-image: radial-gradient(ellipse 60% 85% at 78% 50%, #000 30%, transparent 80%); }
+  .board::before { content: ""; position: absolute; width: 900px; height: 700px; right: -180px; top: -40px;
+                   background: radial-gradient(closest-side, rgba(47,107,255,.2), transparent); }
+  .plane { position: absolute; left: 50%; top: -200px; width: 1872px; height: 1080px; margin-left: -700px;
+           transform: rotateX(52deg) rotateZ(-14deg);
+           background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Crect x='5' y='5' width='62' height='62' rx='11' fill='%23808088' fill-opacity='.16'/%3E%3C/svg%3E"); }
+  main { position: relative; display: grid; grid-template-columns: 600px 1fr; gap: 40px; align-items: center; height: 100%; padding: 0 72px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; }
+  .brand img { width: 56px; height: 56px; }
+  h1 { font-size: 62px; line-height: 1.12; letter-spacing: -.025em; margin: 34px 0 22px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .sub { font-size: 24px; line-height: 1.45; color: var(--muted); margin: 0 0 30px; }
+  .chips { display: flex; gap: 10px; }
+  .chip { font-size: 19px; font-weight: 600; padding: 8px 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+  .chip.dark { background: var(--key); color: var(--key-text); border-color: var(--key); }
+  .chip b { font-size: 14px; padding: 3px 9px; margin-left: 6px; border-radius: 999px; background: #2557d6; color: #fff; vertical-align: 2px; }
+  .demo { display: grid; gap: 18px; justify-items: start; }
+  .typed { width: 100%; font: 500 27px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted);
+           background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; }
+  .typed s { text-decoration-color: rgba(93,93,102,.6); text-decoration-thickness: 2px; }
+  .panel { margin-left: 36px; display: flex; align-items: center; gap: 16px; background: var(--card); border: 1px solid var(--line);
+           border-radius: 14px; padding: 14px 18px; box-shadow: 0 16px 36px rgba(0,0,0,.14); font-size: 30px; font-weight: 700; }
+  .panel kbd { font: 700 16px/1 ui-monospace, "SF Mono", Menlo, monospace; color: #fff; background: var(--accent); border-radius: 7px; padding: 6px 10px; }
+  .keys { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
+  .key { position: relative; width: 72px; height: 72px; border-radius: 12px; background: var(--key);
+         box-shadow: inset 0 -4px 0 var(--key-edge), 0 2px 4px rgba(0,0,0,.25); }
+  .key b, .key i { position: absolute; font-style: normal; }
+  .key b { top: 9px; right: 12px; color: var(--key-text); font-size: 19px; font-weight: 500; }
+  .key i { bottom: 12px; left: 12px; color: #c9c9d1; font-size: 24px; }
+  .eq { font-size: 30px; font-weight: 700; margin-left: 8px; }
+</style>
+<div class="board"><div class="plane"></div></div>
+<main>
+  <div>
+    <div class="brand"><img src="../docs/AppIcon.png" alt="">SpaType</div>
+    <h1 data-en="Wrong input source?<br><em>Just press Tab.</em>">다시 칠 필요 없어요.<br><em>Tab만 누르세요.</em></h1>
+    <p class="sub" data-en="Notices text typed in the wrong input source and retypes it in the language you meant.">잘못된 입력 소스로 친 글을 알아보고,<br>원래 언어로 바꿔 쳐줘요.</p>
+    <div class="chips">
+      <span class="chip dark">macOS</span>
+      <span class="chip">Windows<b data-en="beta">베타</b></span>
+      <span class="chip" data-en="Free &amp; open source">무료 오픈소스</span>
+    </div>
+  </div>
+  <div class="demo">
+    <div class="typed"><s>gksrmffh rkqwkrl</s></div>
+    <div class="panel">한글로 갑자기 <kbd>Tab</kbd></div>
+    <div class="keys">
+      <div class="key"><b>S</b><i>ㄴ</i></div>
+      <div class="key"><b>P</b><i>ㅔ</i></div>
+      <div class="key"><b>A</b><i>ㅁ</i></div>
+      <span class="eq">= 넴</span>
+    </div>
+  </div>
+</main>
+<script>
+  if (new URLSearchParams(location.search).get("lang") === "en") {
+    document.documentElement.lang = "en";
+    document.querySelectorAll("[data-en]").forEach(el => el.innerHTML = el.dataset.en);
+  }
+</script>
+</html>

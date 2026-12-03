@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Submit this URL in Google Search Console / Naver Search Advisor (a project site can't list it in the domain's robots.txt). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://henrynoowah.github.io/SpaType/</loc>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://henrynoowah.github.io/SpaType/"/>
+  </url>
+  <url>
+    <loc>https://henrynoowah.github.io/SpaType/en.html</loc>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://henrynoowah.github.io/SpaType/"/>
+  </url>
+</urlset>
