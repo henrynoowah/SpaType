@@ -6,14 +6,21 @@ import AppKit
 enum MenuBarIcon {
     enum Style { case filled, outline }
 
-    static func make(style: Style = .filled) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
+    /// `badge`: a small dot outside the keycap's top-right corner, shown while an update is available.
+    // ponytail: the dot is template-tinted like the icon; a red dot means giving up the template image.
+    static func make(style: Style = .filled, badge: Bool = false) -> NSImage {
+        let key = CGRect(x: 0, y: 0, width: 18, height: 18)
+        let size = NSSize(width: badge ? 22 : 18, height: 18)
         let image = NSImage(size: size, flipped: false) { _ in
-            draw(style: style, in: CGRect(origin: .zero, size: size))
+            draw(style: style, in: key)
+            if badge {
+                NSColor.black.setFill()
+                NSBezierPath(ovalIn: CGRect(x: 17.3, y: 13.3, width: 4.5, height: 4.5)).fill()
+            }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "SpaType"
+        image.accessibilityDescription = badge ? "SpaType — 새 버전 있음" : "SpaType"
         return image
     }
 

@@ -82,8 +82,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         FastSwitch.apply(Prefs.fastSwitch)
 
         if Prefs.aiJudge || Prefs.typoFix.usesAI { AIJudge.prewarm() }
-        updater.check()
-        Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak self] _ in self?.updater.check() }
+        updater.check { [weak self] _ in self?.refreshIcon() }
+        Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak self] _ in
+            self?.updater.check { _ in self?.refreshIcon() }
+        }
     }
 
     /// Leave the right ⌘ / Caps Lock working as before once SpaType isn't there to turn F19 into a switch.
@@ -548,6 +550,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Dims the menu bar icon while detection is paused or permissions are missing.
+    /// A dot on the icon while a newer release is waiting; installing relaunches the app, which clears it.
+    private func refreshIcon() {
+        statusItem?.button?.image = MenuBarIcon.make(badge: updater.available != nil)
+    }
+
     private func updateStatusTitle() {
         let active = enabled && monitor.isRunning
         statusItem?.button?.appearsDisabled = !active
@@ -616,6 +623,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func checkForUpdate() {
         updater.check { [weak self] release in
+            self?.refreshIcon()
             if release != nil {
                 self?.installUpdate()
             } else {
