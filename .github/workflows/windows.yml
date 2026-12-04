@@ -1,9 +1,10 @@
 # Windows (beta): runs the engine tests on Windows, builds SpaTypeWin, runs its self-test (real Windows spell
 # checker + engine), and uploads exe + icon + Swift runtime DLLs. The macOS release workflow is separate and unchanged.
 #
-# Push a tag like windows-v0.1.0-beta.1 (matching `version` in Sources/SpaTypeWin/Controller.swift) to publish it as a
-# GitHub *pre-release*. It must stay a pre-release: the Mac updater installs the first .zip of releases/latest, and
-# pre-releases are never "latest". (release.yml only reacts to v* tags, so these don't trigger a Mac build.)
+# When main gets a `version` (Sources/SpaTypeWin/Controller.swift) with no release yet, it's published as a GitHub
+# *pre-release* windows-v<version> (bump it in the PR; merging releases it). Pushing such a tag by hand still works.
+# It must stay a pre-release: the Mac updater installs the first .zip of releases/latest, and pre-releases are never
+# "latest". (release.yml only reacts to v* tags, so these don't trigger a Mac build.)
 name: Windows
 
 on:
@@ -27,12 +28,24 @@ jobs:
           swift-version: swift-6.1-release
           swift-build: 6.1-RELEASE
 
-      - name: Check tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
+      # The tag to publish, or empty: pushed tag, or a version on main that isn't released yet.
+      - name: Release to publish
+        id: release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           VERSION="$(sed -n 's/^let version = "\(.*\)"/\1/p' Sources/SpaTypeWin/Controller.swift)"
-          [ "windows-v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME != version $VERSION"; exit 1; }
+          TAG=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            case "$GITHUB_REF" in
+              refs/tags/*) TAG="$GITHUB_REF_NAME"
+                [ "$TAG" = "windows-v$VERSION" ] || { echo "Tag $TAG != version $VERSION"; exit 1; } ;;
+              refs/heads/main) gh release view "windows-v$VERSION" > /dev/null 2>&1 || TAG="windows-v$VERSION" ;;
+            esac
+          fi
+          echo "tag=$TAG" | tee -a "$GITHUB_OUTPUT"
 
       - name: Engine tests
         run: swift test
@@ -98,14 +111,17 @@ jobs:
           name: SpaType-msix
           path: SpaType-*.msix
 
+      # Creates the tag at this commit if it doesn't exist. (A tag made with github.token starts no other workflow.)
       - name: Publish pre-release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
-          VERSION="${GITHUB_REF_NAME#windows-v}"
+          gh release view "$TAG" > /dev/null 2>&1 && { echo "$TAG is already released"; exit 0; }
+          VERSION="${TAG#windows-v}"
           ZIP="SpaType-Windows-$VERSION.zip"
           pwsh -Command "Compress-Archive -Path SpaTypeWin -DestinationPath $ZIP"
-          gh release create "$GITHUB_REF_NAME" "$ZIP" --prerelease --latest=false \
+          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "SpaType for Windows $VERSION (베타)" --generate-notes
