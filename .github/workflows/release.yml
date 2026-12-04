@@ -1,10 +1,12 @@
-# Push a tag like v0.1.3 (matching CFBundleShortVersionString) to build, sign and publish a release.
+# Publishes a release when main gets a CFBundleShortVersionString that has no release yet (bump it in the PR; merging
+# releases it). Pushing a tag like v0.1.3 by hand still works too. Other pushes to main skip the build.
 # Signing uses the self-signed "SpaType" certificate stored in the repo secrets, so every release keeps the
 # same designated requirement: the in-app updater accepts it and Accessibility grants survive.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   # PRs and manual runs: same build and checks, uploaded as an artifact instead of published.
   pull_request:
@@ -14,17 +16,36 @@ permissions:
   contents: write
 
 jobs:
+  # The tag to publish, or empty: pushed tag, or a version on main that isn't released yet.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VERSION="$(sed -n '/CFBundleShortVersionString/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' Resources/Info.plist)"
+          TAG=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            case "$GITHUB_REF" in
+              refs/tags/*) TAG="$GITHUB_REF_NAME"
+                [ "$TAG" = "v$VERSION" ] || { echo "Tag $TAG != Info.plist $VERSION"; exit 1; } ;;
+              refs/heads/main) gh release view "v$VERSION" > /dev/null 2>&1 || TAG="v$VERSION" ;;
+            esac
+          fi
+          echo "tag=$TAG" | tee -a "$GITHUB_OUTPUT"
+
   release:
+    needs: version
+    if: github.event_name != 'push' || needs.version.outputs.tag != ''
     # macOS 26 SDK: needed for the FoundationModels (Apple Intelligence) code to be compiled in.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check tag matches Info.plist
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
-          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME != Info.plist $VERSION"; exit 1; }
 
       - name: Import signing certificate
         env:
@@ -55,16 +76,19 @@ jobs:
             || { echo "FoundationModels missing or not weak-linked" >&2; exit 1; }
 
       - name: Upload build (manual runs)
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: needs.version.outputs.tag == ''
         uses: actions/upload-artifact@v4
         with:
           name: SpaType-build
           path: build/SpaType-*.zip
 
+      # Creates the tag at this commit if it doesn't exist. (A tag made with github.token starts no other workflow.)
       - name: Publish
-        if: startsWith(github.ref, 'refs/tags/')
+        if: needs.version.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "build/SpaType-$VERSION.zip" --title "SpaType $VERSION" --generate-notes
+          gh release view "$TAG" > /dev/null 2>&1 && { echo "$TAG is already released"; exit 0; }
+          VERSION="${TAG#v}"
+          gh release create "$TAG" "build/SpaType-$VERSION.zip" --target "$GITHUB_SHA" --title "SpaType $VERSION" --generate-notes

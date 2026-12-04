@@ -45,7 +45,7 @@ A tray app for the Microsoft Korean IME: it detects text typed in the wrong 한/
 
 The beta does 한↔영 detection and Tab only (no auto-convert, typo fixing, AI, selection fixing, other languages or auto-update). Without a caret from the app (Chrome, Electron) the panel shows near the mouse; windows running as administrator are out of reach.
 
-Windows builds are signed under the [code signing policy](CODE_SIGNING_POLICY.md) (free code signing by SignPath.io, certificate by SignPath Foundation; application in progress). Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. A `windows-v<version>` tag, matching `version` in `Sources/SpaTypeWin/Controller.swift`, publishes a GitHub **pre-release**; it must stay one, since the Mac updater installs the first zip of the latest release.
+Windows builds are signed under the [code signing policy](CODE_SIGNING_POLICY.md) (free code signing by SignPath.io, certificate by SignPath Foundation; application in progress). Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. Merging a new `version` in `Sources/SpaTypeWin/Controller.swift` into main publishes it as a GitHub **pre-release** (`windows-v<version>`); it must stay one, since the Mac updater installs the first zip of the latest release.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ On first launch SpaType asks for **Accessibility** and **Input Monitoring**. Onc
 
 > **Permissions are tied to the app's signature.** Ad-hoc signatures change on every build, so macOS forgets the grant. Run `scripts/make-dev-cert.sh` once to put a self-signed "SpaType Dev" certificate in your keychain; `bundle.sh` signs with it, and permissions survive rebuilds. To use another certificate: `SPATYPE_SIGN_IDENTITY="Apple Development: …" ./scripts/bundle.sh`. To reset permissions: `tccutil reset Accessibility dev.spatype.SpaType`.
 
-`./scripts/release.sh` builds the universal release zip. The in-app updater only installs builds signed with the same certificate as the running app, so every release must be signed with the same `SpaType` certificate (the script refuses ad-hoc builds). Pushing a `v<version>` tag makes GitHub Actions sign with that certificate (secrets `SPATYPE_CERT_P12`, `SPATYPE_CERT_PASSWORD`) and publish the release. Lose it and users have to reinstall by hand and grant permissions again. The app icon can be regenerated with `scripts/make-icon.sh` (drawn in `scripts/make-icon.swift`).
+`./scripts/release.sh` builds the universal release zip. The in-app updater only installs builds signed with the same certificate as the running app, so every release must be signed with the same `SpaType` certificate (the script refuses ad-hoc builds). Merging a new `CFBundleShortVersionString` (`Resources/Info.plist`) into main makes GitHub Actions sign with that certificate (secrets `SPATYPE_CERT_P12`, `SPATYPE_CERT_PASSWORD`) and publish release `v<version>`; pushing that tag by hand works too. Lose it and users have to reinstall by hand and grant permissions again. The app icon can be regenerated with `scripts/make-icon.sh` (drawn in `scripts/make-icon.swift`).
 
 ## How it works
 

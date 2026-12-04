@@ -45,7 +45,7 @@ Microsoft 한국어 입력기용 트레이 앱이에요. 한/영 모드를 잘�
 
 베타는 한↔영 감지와 Tab 교정만 돼요 (자동 변환, 오타 교정, AI, 선택해서 바꾸기, 다른 언어, 자동 업데이트는 아직 없음). 앱이 커서 위치를 알려주지 않으면(Chrome, Electron) 패널이 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.
 
-Windows 빌드는 [코드 서명 정책](CODE_SIGNING_POLICY.md)에 따라 서명해요 (SignPath.io 무료 코드 서명, 인증서는 SignPath Foundation, 지금 신청 중). 빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`과 같은 `windows-v<버전>` 태그를 올리면 GitHub **pre-release**로 배포돼요. 맥 업데이터가 최신 릴리스의 첫 zip을 설치하므로 반드시 pre-release여야 해요.
+Windows 빌드는 [코드 서명 정책](CODE_SIGNING_POLICY.md)에 따라 서명해요 (SignPath.io 무료 코드 서명, 인증서는 SignPath Foundation, 지금 신청 중). 빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`을 올린 PR을 main에 머지하면 GitHub **pre-release**(`windows-v<버전>`)로 배포돼요. 맥 업데이터가 최신 릴리스의 첫 zip을 설치하므로 반드시 pre-release여야 해요.
 
 ## 요구 사항
 
@@ -64,7 +64,7 @@ swift test                    # 엔진 단위 테스트 (판정 로직, 두벌�
 
 > **권한은 앱 서명에 묶여 있어요.** ad-hoc 서명은 빌드할 때마다 바뀌어서 macOS가 권한을 잊어버려요. `scripts/make-dev-cert.sh`로 자체 서명 인증서("SpaType Dev")를 키체인에 한 번 만들어 두면, `bundle.sh`가 그걸로 서명해서 다시 빌드해도 권한이 유지돼요. 다른 인증서를 쓰려면 `SPATYPE_SIGN_IDENTITY="Apple Development: …" ./scripts/bundle.sh`, 권한을 초기화하려면 `tccutil reset Accessibility dev.spatype.SpaType`.
 
-배포용 zip(유니버설)은 `./scripts/release.sh`로 만들어요. 앱 내 업데이트는 현재 앱과 같은 인증서로 서명된 빌드만 설치하므로, 릴리즈는 항상 같은 `SpaType` 인증서로 서명해야 해요 (ad-hoc 서명이면 스크립트가 멈춰요). `v<버전>` 태그를 푸시하면 GitHub Actions가 시크릿(`SPATYPE_CERT_P12`, `SPATYPE_CERT_PASSWORD`)의 인증서로 서명해서 릴리즈를 올려요. 인증서를 잃어버리면 사용자가 직접 다시 설치하고 권한을 다시 줘야 해요. 앱 아이콘은 `scripts/make-icon.sh`로 다시 만들 수 있어요 (`scripts/make-icon.swift`에서 그림).
+배포용 zip(유니버설)은 `./scripts/release.sh`로 만들어요. 앱 내 업데이트는 현재 앱과 같은 인증서로 서명된 빌드만 설치하므로, 릴리즈는 항상 같은 `SpaType` 인증서로 서명해야 해요 (ad-hoc 서명이면 스크립트가 멈춰요). `Resources/Info.plist`의 `CFBundleShortVersionString`을 올린 PR을 main에 머지하면 GitHub Actions가 시크릿(`SPATYPE_CERT_P12`, `SPATYPE_CERT_PASSWORD`)의 인증서로 서명해서 `v<버전>` 릴리즈를 올려요 (태그를 직접 푸시해도 돼요). 인증서를 잃어버리면 사용자가 직접 다시 설치하고 권한을 다시 줘야 해요. 앱 아이콘은 `scripts/make-icon.sh`로 다시 만들 수 있어요 (`scripts/make-icon.swift`에서 그림).
 
 ## 동작 방식
 
