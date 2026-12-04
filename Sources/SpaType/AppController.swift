@@ -66,6 +66,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.handler = { [weak self] type, event in
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             let flags = event.flags
+            if keyCode == FastSwitch.keyCode, type == .keyDown || type == .keyUp, Prefs.fastSwitch != nil {
+                if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { self?.fastSwitch() }
+                return true
+            }
             if self?.holdDuringCorrection(type: type, keyCode: keyCode, flags: flags) == true { return true }
             // The tap delivers on the main run loop. Handle each key right here, in order, so that by the
             // time Tab arrives the engine has seen every key typed before it.
@@ -75,10 +79,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return false
         }
         startWhenPermitted(prompt: true)
+        FastSwitch.apply(Prefs.fastSwitch)
 
         if Prefs.aiJudge || Prefs.typoFix.usesAI { AIJudge.prewarm() }
         updater.check()
         Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak self] _ in self?.updater.check() }
+    }
+
+    /// Leave the right ⌘ / Caps Lock working as before once SpaType isn't there to turn F19 into a switch.
+    func applicationWillTerminate(_ notification: Notification) {
+        if Prefs.fastSwitch != nil { FastSwitch.apply(nil) }
+    }
+
+    /// The fast-switch key went down: switch now instead of on release, like pressing the shortcut by hand.
+    private func fastSwitch() {
+        if let hotkey = Corrector.previousSourceHotkey() {
+            Corrector.press(hotkey.keyCode, modifiers: hotkey.flags, source: CGEventSource(stateID: .privateState))
+        } else if let other = catalog.sources.first(where: { $0.id != catalog.current?.id }) {
+            catalog.select(other)   // the shortcut is turned off in System Settings
+        }
     }
 
     private func startWhenPermitted(prompt: Bool) {

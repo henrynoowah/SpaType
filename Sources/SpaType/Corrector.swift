@@ -151,7 +151,7 @@ final class Corrector {
 
     /// The "Select the previous input source" shortcut (System Settings › Keyboard › Keyboard Shortcuts ›
     /// Input Sources), or nil when it's turned off. Untouched, it isn't in the plist: macOS default ⌃Space.
-    private static func previousSourceHotkey() -> (keyCode: CGKeyCode, flags: CGEventFlags)? {
+    static func previousSourceHotkey() -> (keyCode: CGKeyCode, flags: CGEventFlags)? {
         let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString)
         guard let entry = (all as? [String: Any])?["60"] as? [String: Any] else { return (49, .maskControl) }
         guard (entry["enabled"] as? Bool) == true,
@@ -162,7 +162,7 @@ final class Corrector {
     }
 
     /// A shortcut press: modifier keys down, the key, modifiers up, so system hotkeys see a real chord.
-    private static func press(_ keyCode: CGKeyCode, modifiers: CGEventFlags, source: CGEventSource?) {
+    static func press(_ keyCode: CGKeyCode, modifiers: CGEventFlags, source: CGEventSource?) {
         let modifierKeys: [(CGEventFlags, CGKeyCode)] = [
             (.maskControl, 59), (.maskAlternate, 58), (.maskCommand, 55), (.maskShift, 56),
         ].filter { modifiers.contains($0.0) }

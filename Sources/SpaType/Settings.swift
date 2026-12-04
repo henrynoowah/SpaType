@@ -61,13 +61,22 @@ enum Prefs {
     static let typoFixDelayRange = 0.2...2.0
     /// Keep each AI typo check's outcome and latency in the system log (never the typed text). Off by default.
     static let diagnosticLogKey = "diagnosticLog"
-    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey, typoFixDelayKey, diagnosticLogKey]
+    /// 빠른 한/영 전환 (beta): off by default; the trigger key only matters while it's on.
+    static let fastSwitchKey = "fastSwitch"
+    static let fastSwitchTriggerKey = "fastSwitchTrigger"
+    static let all = [autoConvertKey, enterAcceptsKey, aiJudgeKey, typoFixKey, typoFixDelayKey, diagnosticLogKey,
+                      fastSwitchKey, fastSwitchTriggerKey]
 
     static var autoConvert: AutoConvert {
         AutoConvert(rawValue: UserDefaults.standard.integer(forKey: autoConvertKey)) ?? AutoConvert.defaultValue
     }
     static var enterAccepts: Bool { UserDefaults.standard.bool(forKey: enterAcceptsKey) }
     static var diagnosticLog: Bool { UserDefaults.standard.bool(forKey: diagnosticLogKey) }
+    /// The key remapped for fast switching, or nil when the feature is off.
+    static var fastSwitch: FastSwitchKey? {
+        guard UserDefaults.standard.bool(forKey: fastSwitchKey) else { return nil }
+        return FastSwitchKey(rawValue: UserDefaults.standard.integer(forKey: fastSwitchTriggerKey)) ?? .rightCommand
+    }
     static var aiJudge: Bool { UserDefaults.standard.bool(forKey: aiJudgeKey) && AIJudge.isAvailable }
     /// AI modes fall back to the spell checker when the Apple model isn't available.
     static var typoFix: TypoFix {
@@ -83,7 +92,7 @@ enum Prefs {
         UserDefaults.standard.register(defaults: [
             autoConvertKey: AutoConvert.defaultValue.rawValue, enterAcceptsKey: true, aiJudgeKey: true,
             typoFixKey: TypoFix.defaultValue.rawValue, typoFixDelayKey: typoFixDelayDefault,
-            diagnosticLogKey: false,
+            diagnosticLogKey: false, fastSwitchKey: false, fastSwitchTriggerKey: FastSwitchKey.rightCommand.rawValue,
         ])
     }
 }
@@ -95,6 +104,8 @@ struct SettingsView: View {
     @AppStorage(Prefs.typoFixKey) private var typoFix = TypoFix.defaultValue.rawValue
     @AppStorage(Prefs.typoFixDelayKey) private var typoFixDelay = Prefs.typoFixDelayDefault
     @AppStorage(Prefs.diagnosticLogKey) private var diagnosticLog = false
+    @AppStorage(Prefs.fastSwitchKey) private var fastSwitch = false
+    @AppStorage(Prefs.fastSwitchTriggerKey) private var fastSwitchTrigger = FastSwitchKey.rightCommand.rawValue
 
     private var typoCaption: String {
         switch TypoFix(rawValue: typoFix) ?? .defaultValue {
@@ -147,6 +158,20 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    row("빠른 한/영 전환", "누르는 즉시 입력 소스를 바꿔서, 바꾼 직후 첫 글자가 씹히지 않아요. 고른 키는 원래 기능 대신 한/영 전환에만 쓰여요.", beta: true) {
+                        Toggle("", isOn: $fastSwitch).toggleStyle(.switch)
+                    }
+                    if fastSwitch {
+                        row("전환 키", "macOS의 '이전 입력 소스 선택' 단축키를 대신 눌러요.") {
+                            Picker("", selection: $fastSwitchTrigger) {
+                                ForEach(FastSwitchKey.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                            }
+                        }
+                    }
+                }
+                .onChange(of: fastSwitch) { _ in FastSwitch.apply(Prefs.fastSwitch) }
+                .onChange(of: fastSwitchTrigger) { _ in FastSwitch.apply(Prefs.fastSwitch) }
+                Section {
                     row("진단 기록 남기기", "AI 오타 확인 결과와 걸린 시간을 이 Mac의 시스템 로그에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.") {
                         Toggle("", isOn: $diagnosticLog).toggleStyle(.switch)
                     }
@@ -166,6 +191,9 @@ struct SettingsView: View {
                     typoFix = TypoFix.defaultValue.rawValue
                     typoFixDelay = Prefs.typoFixDelayDefault
                     diagnosticLog = false
+                    fastSwitch = false
+                    fastSwitchTrigger = FastSwitchKey.rightCommand.rawValue
+                    FastSwitch.apply(nil)
                 }
             }
             .padding([.horizontal, .bottom], 20)
@@ -174,10 +202,18 @@ struct SettingsView: View {
     }
 
     /// Title and explanation on the left, the control on the right (System Settings style).
-    private func row(_ title: String, _ detail: String, @ViewBuilder control: () -> some View) -> some View {
+    private func row(_ title: String, _ detail: String, beta: Bool = false,
+                     @ViewBuilder control: () -> some View) -> some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                HStack(spacing: 6) {
+                    Text(title)
+                    if beta {
+                        Text("베타").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Capsule().fill(.orange.opacity(0.15)))
+                    }
+                }
                 Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
