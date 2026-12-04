@@ -22,6 +22,10 @@ func rgb(_ r: UInt32, _ g: UInt32, _ b: UInt32) -> COLORREF { r | g << 8 | b << 
 enum Key {
     static let back: UInt16 = 0x08, tab: UInt16 = 0x09, enter: UInt32 = 0x0D, shift: UInt16 = 0x10, hangul: UInt16 = 0x15
 
+    /// dwExtraInfo on everything we send, so the hook skips only our own input. Keys injected by remappers
+    /// (PowerToys turning Caps Lock into 한/영) still reach it.
+    static let ownInput: ULONG_PTR = 0x5350_5459  // "SPTY"
+
     /// Shift, Ctrl, left Alt, Win, Caps Lock: don't end the word on their own. Right Alt is left out on purpose:
     /// on many Korean keyboards it is the 한/영 key.
     static let modifiers: Set<UInt32> = [0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4]
@@ -64,6 +68,7 @@ func keyInput(_ vk: UInt16, up: Bool) -> INPUT {
     input.ki.wVk = vk
     input.ki.wScan = WORD(truncatingIfNeeded: MapVirtualKeyW(UINT(vk), 0))  // MAPVK_VK_TO_VSC
     input.ki.dwFlags = up ? 0x2 : 0  // KEYEVENTF_KEYUP
+    input.ki.dwExtraInfo = Key.ownInput
     return input
 }
 
@@ -85,6 +90,7 @@ func typing(_ text: String) -> [INPUT] {
             input.type = DWORD(1)
             input.ki.wScan = unit
             input.ki.dwFlags = 0x4 | (up ? 0x2 : 0)
+            input.ki.dwExtraInfo = Key.ownInput
             return input
         }
     }
@@ -125,15 +131,30 @@ enum Focus {
     /// Asked through WM_IME_CONTROL, the usual cross-process way.
     /// ponytail: some TSF apps may misreport; the Mac app double-checks against the caret, add that if betas report it.
     static func hangulMode() -> Bool? {
-        guard let window, let ime = getDefaultIMEWnd?(window) else { return nil }
-        func control(_ command: WPARAM) -> UInt? {
-            var result: DWORD_PTR = 0
-            // WM_IME_CONTROL with SMTO_ABORTIFHUNG: never hang on a frozen app.
-            return SendMessageTimeoutW(ime, 0x283, command, 0, 0x2, 100, &result) != 0 ? UInt(result) : nil
-        }
+        guard let ime = imeWindow() else { return nil }
         // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_HANGUL = 1)
-        guard let open = control(0x5), let conversion = control(0x1) else { return nil }
+        guard let open = control(ime, 0x5), let conversion = control(ime, 0x1) else { return nil }
         return open != 0 && conversion & 1 != 0
+    }
+
+    /// Puts the focused window's IME in 한 or 영 directly, rather than pressing 한/영: a pressed key goes through
+    /// the user's remapper (PowerToys swapping 한/영 and Caps Lock would turn it into Caps Lock). Synchronous, so it
+    /// lands before any SendInput sent after it. False when the IME can't be reached.
+    static func setHangulMode(_ on: Bool) -> Bool {
+        guard let ime = imeWindow(), let conversion = control(ime, 0x1) else { return false }  // IMC_GETCONVERSIONMODE
+        if on, control(ime, 0x6, 1) == nil { return false }  // IMC_SETOPENSTATUS
+        return control(ime, 0x2, LPARAM(on ? conversion | 1 : conversion & ~1)) != nil  // IMC_SETCONVERSIONMODE
+    }
+
+    private static func imeWindow() -> HWND? {
+        guard let window else { return nil }
+        return getDefaultIMEWnd?(window)
+    }
+
+    /// WM_IME_CONTROL with SMTO_ABORTIFHUNG: never hang on a frozen app.
+    private static func control(_ ime: HWND, _ command: WPARAM, _ value: LPARAM = 0) -> UInt? {
+        var result: DWORD_PTR = 0
+        return SendMessageTimeoutW(ime, 0x283, command, value, 0x2, 100, &result) != 0 ? UInt(result) : nil
     }
 
     /// A classic password box (Edit with ES_PASSWORD). Browser password fields aren't visible this way.

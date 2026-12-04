@@ -11,7 +11,7 @@ let controller = Controller()
 /// Everything runs on the main thread: hooks, timers and window messages all arrive through its message loop.
 ///
 /// Windows differs from the Mac in one way that shapes all of this: Korean is one input source (Microsoft IME)
-/// with a 한/영 *mode*, not two sources. "Switching" is pressing 한/영 (VK_HANGUL).
+/// with a 한/영 *mode*, not two sources. "Switching" sets that mode through the IME (pressing 한/영 only as a fallback).
 final class Controller {
     let english = SourceDescriptor(id: "en", language: "en", kind: .layout, displayName: "영")
     let korean = SourceDescriptor(id: "ko", language: "ko", kind: .korean2Set, displayName: "한")
@@ -74,8 +74,8 @@ final class Controller {
     // MARK: Hook (synchronous: decides only whether Tab is ours)
 
     /// Called for every key system-wide, so it only posts the key and returns. True swallows the key.
-    func keyboard(down: Bool, vk: UInt32, injected: Bool) -> Bool {
-        if injected { return false }  // our own SendInput
+    func keyboard(down: Bool, vk: UInt32, ours: Bool) -> Bool {
+        if ours { return false }  // our own SendInput; other injected keys (remapped 한/영) go on like typed ones
         if vk == UInt32(Key.tab) {
             if !down {
                 defer { swallowTabUp = false }
@@ -182,25 +182,25 @@ final class Controller {
     }
 
     /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode — in one batch.
+    /// The mode is set through the IME first (immediate, unlike the queued batch); pressing 한/영 is the fallback.
     private func apply(_ suggestion: Suggestion) {
+        let toKorean = suggestion.typesText
+        let viaIME = Focus.setHangulMode(toKorean)
+        let toggle = viaIME ? [] : press(Key.hangul)
+        let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
         var inputs: [INPUT] = []
-        if suggestion.typesText {
-            // From 영: type the finished text directly, then press 한/영. A syllable still being composed
-            // (accepted mid-word) goes through the IME afterwards so the next key can join it.
-            inputs += Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
-            inputs += typing(suggestion.replacement)
-            inputs += press(Key.hangul)
-            inputs += presses(suggestion.tailReplay)
+        if toKorean {
+            // From 영: type the finished text directly (Unicode lands as-is in 한). A syllable still being
+            // composed (accepted mid-word) goes through the IME afterwards so the next key can join it.
+            inputs += deletes + typing(suggestion.replacement) + toggle + presses(suggestion.tailReplay)
         } else {
-            // From 한: 한/영 first, which also commits the syllable being composed (Backspace inside a
+            // From 한: leaving 한 first also commits the syllable being composed (Backspace inside a
             // composition would only remove one jamo); then delete and replay the keys in 영.
-            inputs += press(Key.hangul)
-            inputs += Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
-            inputs += presses(suggestion.replay)
+            inputs += toggle + deletes + presses(suggestion.replay)
         }
         send(inputs)
         current = nil
-        Diagnostics.log("applied \(suggestion.from.displayName)→\(suggestion.target.displayName), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
+        Diagnostics.log("applied \(suggestion.from.displayName)→\(suggestion.target.displayName) via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
     }
 
     // MARK: Resets
@@ -228,7 +228,7 @@ private let keyboardHook: HOOKPROC = { code, wParam, lParam in
         let message = UINT(wParam)
         let down = message == UINT(WM_KEYDOWN) || message == UINT(WM_SYSKEYDOWN)
         let up = message == UINT(WM_KEYUP) || message == UINT(WM_SYSKEYUP)
-        if (down || up), controller.keyboard(down: down, vk: event.vkCode, injected: event.flags & 0x10 != 0) {  // LLKHF_INJECTED
+        if (down || up), controller.keyboard(down: down, vk: event.vkCode, ours: event.dwExtraInfo == Key.ownInput) {
             return 1
         }
     }
