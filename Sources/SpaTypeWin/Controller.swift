@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.6"
+let version = "0.1.0-beta.7"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
