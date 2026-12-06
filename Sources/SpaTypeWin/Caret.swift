@@ -39,7 +39,7 @@ enum Caret {
         let ready = DispatchSemaphore(value: 0)
         let thread = Thread {
             _ = CoInitializeEx(nil, DWORD(0x0))  // COINIT_MULTITHREADED
-            threadID = GetCurrentThreadId()
+            Caret.threadID = GetCurrentThreadId()
             var message = MSG()
             _ = PeekMessageW(&message, nil, 0, 0, UINT(0))  // PM_NOREMOVE: creates the queue before anyone posts
             ready.signal()
@@ -51,12 +51,12 @@ enum Caret {
                     while PeekMessageW(&message, nil, Request.locate, Request.locate, UINT(1)) {  // PM_REMOVE
                         generation = message.wParam
                     }
-                    let rect = locate()
-                    lock.lock()
-                    found = rect
-                    lock.unlock()
-                    PostMessageW(notify, notifyMessage, generation, 0)
-                case Request.warmUp: warmUp()
+                    let rect = Caret.locate()
+                    Caret.lock.lock()
+                    Caret.found = rect
+                    Caret.lock.unlock()
+                    PostMessageW(Caret.notify, Caret.notifyMessage, generation, 0)
+                case Request.warmUp: Caret.warmUp()
                 default: break
                 }
             }
@@ -198,10 +198,12 @@ private enum MSAA {
 
     static func location(of object: UnsafeMutableRawPointer) -> RECT? {
         typealias Location = @convention(c) (UnsafeMutableRawPointer, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>,
-                                             UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>, UnsafePointer<ChildSelf>) -> HRESULT
+                                             UnsafeMutablePointer<Int32>, UnsafeMutablePointer<Int32>, UnsafeRawPointer) -> HRESULT
         var x: Int32 = 0, y: Int32 = 0, width: Int32 = 0, height: Int32 = 0
         var child = ChildSelf()
-        guard VTable.method(object, 22, Location.self)(object, &x, &y, &width, &height, &child) == 0 else { return nil }  // IAccessible::accLocation
+        let location = VTable.method(object, 22, Location.self)  // IAccessible::accLocation
+        let status = withUnsafeBytes(of: &child) { location(object, &x, &y, &width, &height, $0.baseAddress!) }
+        guard status == 0 else { return nil }
         return RECT(left: x, top: y, right: x + max(width, 1), bottom: y + height)
     }
 }

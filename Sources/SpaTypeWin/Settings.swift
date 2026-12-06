@@ -305,7 +305,7 @@ enum SettingsWindow {
             let previous = SelectObject(dc, UnsafeMutableRawPointer(font))
             defer { SelectObject(dc, previous) }
             var text = self.text(of: window)
-            if text.isEmpty { return 0 }
+            if text.count <= 1 { return 0 }  // just the terminating NUL
             var rect = RECT(left: 0, top: 0, right: width, bottom: 0)
             DrawTextW(dc, &text, -1, &rect, UINT(0x400 | 0x10 | 0x800))  // DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX
             return rect.bottom
