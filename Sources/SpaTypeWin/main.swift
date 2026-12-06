@@ -68,18 +68,28 @@ if arguments.count >= 3, arguments[1] == "--selftest" {
     exit(selfTest(writingTo: arguments[2]))
 }
 
-// Restarted by the updater: let the old copy quit first (it holds the single-instance mutex).
+// Restarted by the updater: the old copy must be gone first (it holds the single-instance mutex, and two copies
+// would double every correction). It ends itself right after starting this one; if it's still there after a
+// while, it's stuck, so end it.
 if let flag = arguments.firstIndex(of: "--updated-from"), flag + 1 < arguments.count, let pid = DWORD(arguments[flag + 1]) {
-    if let old = OpenProcess(DWORD(0x0010_0000), false, pid) {  // SYNCHRONIZE
-        WaitForSingleObject(old, 5000)
+    if let old = OpenProcess(DWORD(0x0010_0000 | 0x1), false, pid) {  // SYNCHRONIZE | PROCESS_TERMINATE
+        if WaitForSingleObject(old, 15_000) != 0 {  // not WAIT_OBJECT_0
+            Diagnostics.log("old copy (pid \(pid)) still running after the update, ending it")
+            TerminateProcess(old, 0)
+            WaitForSingleObject(old, 3000)
+        }
         CloseHandle(old)
     }
     Updater.justUpdated = true
+    Diagnostics.log("started after updating from pid \(pid)")
 }
 
 // One SpaType at a time (a second copy would double every correction).
 _ = CreateMutexW(nil, false, wide("SpaTypeWin.SingleInstance"))
-if GetLastError() == DWORD(183) { exit(0) }  // ERROR_ALREADY_EXISTS
+if GetLastError() == DWORD(183) {  // ERROR_ALREADY_EXISTS
+    if Updater.justUpdated { Diagnostics.log("another SpaType is running, the updated copy quits") }
+    exit(0)
+}
 
 Updater.removeLeftovers()
 controller.start()
@@ -90,3 +100,5 @@ while GetMessageW(&message, nil, 0, 0) {
     TranslateMessage(&message)
     DispatchMessageW(&message)
 }
+// Quit from the tray menu: end at once, so no copy lingers holding the mutex (see `App.quitNow`).
+App.quitNow()

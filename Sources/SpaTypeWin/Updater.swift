@@ -19,6 +19,8 @@ enum Updater {
     struct Release {
         let version: String
         let zipURL: String
+        /// Bytes, for the "downloading" notification.
+        let size: Int
         let pageURL: String
     }
 
@@ -66,6 +68,7 @@ enum Updater {
             struct Asset: Decodable {
                 let name: String
                 let browser_download_url: String
+                let size: Int?
             }
             let tag_name: String
             let html_url: String
@@ -84,7 +87,7 @@ enum Updater {
         else { return (nil, nil) }
         let latestVersion = String(latest.tag_name.dropFirst("windows-v".count))
         guard ReleaseVersion.isNewer(latestVersion, than: version) else { return (nil, nil) }
-        return (Release(version: latestVersion, zipURL: zip.browser_download_url, pageURL: latest.html_url), nil)
+        return (Release(version: latestVersion, zipURL: zip.browser_download_url, size: zip.size ?? 0, pageURL: latest.html_url), nil)
     }
 
     // MARK: Installing
@@ -100,6 +103,10 @@ enum Updater {
 
     private static func install(_ release: Release) {
         isInstalling = true
+        // The download takes a while (25 MB or so) and nothing else shows it: say so now.
+        let megabytes = release.size > 0 ? " (\(max(1, release.size / 1_000_000)) MB)" : ""
+        Tray.notify("SpaType \(release.version) 받는 중\(megabytes)", "다 받으면 알아서 다시 실행해요. 그동안 SpaType은 그대로 쓸 수 있어요.")
+        Tray.setTip("SpaType \(version) · \(release.version) 받는 중…")
         SettingsWindow.refresh()
         Diagnostics.log("installing \(release.version)")
         Thread {
@@ -120,13 +127,16 @@ enum Updater {
         guard (try? manager.createDirectory(at: work, withIntermediateDirectories: true)) != nil else { return "임시 폴더를 만들지 못했어요." }
         let zip = work.appendingPathComponent("update.zip")
         guard fetch(release.zipURL, to: zip.path) else { return "새 버전을 받지 못했어요." }
+        Diagnostics.log("downloaded \(release.version)")
         let tar = (ProcessInfo.processInfo.environment["SystemRoot"] ?? "C:\\Windows") + "\\System32\\tar.exe"
         guard run("\"\(tar)\" -xf \"\(zip.path)\" -C \"\(work.path)\"") else { return "압축을 풀지 못했어요." }
         let source = work.appendingPathComponent("SpaTypeWin")
         guard manager.fileExists(atPath: source.appendingPathComponent("SpaTypeWin.exe").path),
               let names = try? manager.contentsOfDirectory(atPath: source.path)
         else { return "받은 파일에 SpaTypeWin.exe가 없어요." }
-        return swap(names, from: source.path, into: App.folder)
+        if let error = swap(names, from: source.path, into: App.folder) { return error }
+        Diagnostics.log("swapped \(names.count) files in \(App.folder)")
+        return nil
     }
 
     /// Replaces each file in `folder` with the one from `source`, keeping the old one as `*.old`. All or nothing.
@@ -159,12 +169,31 @@ enum Updater {
         return nil
     }
 
-    /// Starts the new exe, which waits for this one to quit.
+    /// Starts the new exe, then ends this process at once. The new one waits for this one to be gone (it holds the
+    /// single-instance mutex) before it does anything, so the two never both watch the keyboard.
+    /// Ending with TerminateProcess rather than returning from main: a normal exit unloads every DLL first, and a
+    /// process that hangs there (UI Automation's threads were seen to) keeps the mutex, so the new copy gave up.
     private static func relaunch() {
-        let exe = App.folder + "\\SpaTypeWin.exe"
-        ShellExecuteW(nil, wide("open"), wide(exe), wide("--updated-from \(GetCurrentProcessId())"), wide(App.folder), 1)  // SW_SHOWNORMAL
+        var startup = STARTUPINFOW()
+        startup.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
+        var info = PROCESS_INFORMATION()
+        var command = wide("\"\(App.folder)\\SpaTypeWin.exe\" --updated-from \(GetCurrentProcessId())")
+        guard CreateProcessW(nil, &command, nil, nil, false, 0, nil, wide(App.folder), &startup, &info) else {
+            let code = GetLastError()
+            Diagnostics.log("couldn't start the new version: \(code)")
+            isInstalling = false
+            available = nil
+            Tray.setTip("SpaType \(version)")
+            let text = "새 버전은 설치했지만 다시 실행하지 못했어요 (오류 \(code)).\nSpaType을 종료한 뒤 SpaTypeWin.exe를 다시 실행해 주세요."
+            MessageBoxW(nil, wide(text), wide("SpaType 업데이트"), UINT(0x30 | 0x1_0000))  // MB_ICONWARNING, MB_SETFOREGROUND
+            SettingsWindow.refresh()
+            return
+        }
+        Diagnostics.log("started the new version (pid \(info.dwProcessId)), quitting")
+        CloseHandle(info.hThread)
+        CloseHandle(info.hProcess)
         Tray.remove(controller.window)
-        PostQuitMessage(0)
+        App.quitNow()
     }
 
     /// `*.old` files a previous update left behind (in use by the old process until it quit).
@@ -252,6 +281,13 @@ enum Updater {
 
 /// Where SpaTypeWin.exe and its DLLs are.
 enum App {
+    /// Ends the process right away, without unloading DLLs (see `Updater.relaunch`). Everything worth keeping is
+    /// already on disk: settings are written as they change, the log is closed after every line.
+    static func quitNow() -> Never {
+        TerminateProcess(GetCurrentProcess(), 0)
+        exit(0)
+    }
+
     static let folder: String = {
         var buffer = [WCHAR](repeating: 0, count: 1024)
         let length = Int(GetModuleFileNameW(nil, &buffer, DWORD(buffer.count)))
