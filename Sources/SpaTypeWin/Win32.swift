@@ -139,6 +139,10 @@ enum Focus {
         guard let ime = imeWindow() else { return nil }
         // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_HANGUL = 1)
         guard let open = control(ime, 0x5), let conversion = control(ime, 0x1) else { return nil }
+        if open != lastReading.open || conversion != lastReading.conversion {
+            lastReading = (open, conversion)  // raw, for reports where the IME's answer looks wrong
+            Diagnostics.log("ime open \(open) conversion 0x\(String(conversion, radix: 16)) in \(exeName())")
+        }
         let wide = conversion & fullShape != 0
         if wide != lastFullShape {
             lastFullShape = wide
@@ -150,6 +154,7 @@ enum Focus {
     /// IME_CMODE_FULLSHAPE: 전자 (ｗｉｄｅ letters).
     private static let fullShape: UInt = 0x8
     private static var lastFullShape = false
+    private static var lastReading: (open: UInt, conversion: UInt) = (0, 0)
 
     /// Puts the focused window's IME in 한 or 영 directly, rather than pressing 한/영: a pressed key goes through
     /// the user's remapper (PowerToys swapping 한/영 and Caps Lock would turn it into Caps Lock). Synchronous, so it

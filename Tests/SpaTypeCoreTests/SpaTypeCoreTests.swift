@@ -416,4 +416,11 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(ReleaseVersion.isNewer("0.1.0-alpha.9", than: "0.1.0-beta.1"))
         XCTAssertTrue(ReleaseVersion.isNewer("0.1.0-beta.1.1", than: "0.1.0-beta.1"))
     }
+    func testEnglishTypedIn한IsCaught() throws {
+        // "소ㅑㄴ ㅑㄴ 두히ㅑ노" — reported from Windows, where it went unnoticed (the IME misreported 영).
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge(extra: ["this", "is", "english"]))
+        var last: Suggestion?
+        for stroke in KeyStroke.from(ascii: "this is english ") { last = engine.type(stroke, current: ko, alternatives: [en, ko]) ?? last }
+        XCTAssertEqual(try XCTUnwrap(last).preview, "this is english")
+    }
 }

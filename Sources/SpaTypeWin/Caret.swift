@@ -29,13 +29,24 @@ enum Caret {
     private static var lastMethod = ""
 
     private enum Request {
-        static let locate = UINT(WM_APP) + 1, warmUp = UINT(WM_APP) + 2
+        static let locate = UINT(WM_APP) + 1, warmUp = UINT(WM_APP) + 2, characterBefore = UINT(WM_APP) + 3
     }
 
-    /// Starts the worker. `message` is posted to `window` with the request's generation once `result` is ready.
-    static func start(notifying window: HWND?, with message: UINT) {
+    /// What the last `requestCharacterBeforeCaret` found.
+    static var characterBefore: Character? {
+        lock.lock()
+        defer { lock.unlock() }
+        return foundCharacter
+    }
+    private static var foundCharacter: Character?
+    private static var characterMessage: UINT = 0
+
+    /// Starts the worker. `message` is posted to `window` with the request's generation once `result` is ready,
+    /// `characterMessage` once `characterBefore` is.
+    static func start(notifying window: HWND?, with message: UINT, characterMessage: UINT) {
         notify = window
         notifyMessage = message
+        self.characterMessage = characterMessage
         let ready = DispatchSemaphore(value: 0)
         let thread = Thread {
             _ = CoInitializeEx(nil, DWORD(0x0))  // COINIT_MULTITHREADED
@@ -57,6 +68,15 @@ enum Caret {
                     Caret.lock.unlock()
                     PostMessageW(Caret.notify, Caret.notifyMessage, generation, 0)
                 case Request.warmUp: Caret.warmUp()
+                case Request.characterBefore:
+                    let generation = message.wParam
+                    let element = UIA.focusedElement()
+                    let character = element.flatMap { UIA.characterBeforeCaret(of: $0) }
+                    if let element { VTable.release(element) }
+                    Caret.lock.lock()
+                    Caret.foundCharacter = character
+                    Caret.lock.unlock()
+                    PostMessageW(Caret.notify, Caret.characterMessage, generation, 0)
                 default: break
                 }
             }
@@ -68,6 +88,11 @@ enum Caret {
     /// Looks for the caret; `notifyMessage` with `generation` follows.
     static func request(_ generation: WPARAM) {
         PostThreadMessageW(threadID, Request.locate, generation, 0)
+    }
+
+    /// Reads the character before the caret (what the last key really typed); `characterMessage` follows.
+    static func requestCharacterBeforeCaret(_ generation: WPARAM) {
+        PostThreadMessageW(threadID, Request.characterBefore, generation, 0)
     }
 
     /// The focused window changed: ask for its caret once, so Chrome and Electron (which build their
@@ -238,28 +263,26 @@ private enum UIA {
         return rect
     }
 
-    static func caret(of element: UnsafeMutableRawPointer) -> RECT? {
-        typealias PatternAs = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafePointer<GUID>, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> HRESULT
-        let patternAs = VTable.method(element, 14, PatternAs.self)  // GetCurrentPatternAs
+    typealias PatternAs = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafePointer<GUID>, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> HRESULT
 
-        // TextPattern2.GetCaretRange: the caret itself, even with nothing selected.
-        var iid2 = GUID(Data1: 0x506A_921A, Data2: 0xFCC9, Data3: 0x409F, Data4: (0xB2, 0x3B, 0x37, 0xEB, 0x74, 0x10, 0x68, 0x72))
-        var pattern2: UnsafeMutableRawPointer?
-        if patternAs(element, 10024, &iid2, &pattern2) == 0, let pattern2 {  // UIA_TextPattern2Id
-            defer { VTable.release(pattern2) }
-            typealias CaretRange = @convention(c) (UnsafeMutableRawPointer, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> HRESULT
-            var active: Int32 = 0
-            var range: UnsafeMutableRawPointer?
-            if VTable.method(pattern2, 10, CaretRange.self)(pattern2, &active, &range) == 0, let range {  // GetCaretRange
-                defer { VTable.release(range) }
-                if let rect = caretRect(of: range) { return rect }
-            }
-        }
+    /// TextPattern2.GetCaretRange: the caret itself, even with nothing selected. Retained: the caller releases it.
+    private static func caretRange(_ element: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
+        var iid = GUID(Data1: 0x506A_921A, Data2: 0xFCC9, Data3: 0x409F, Data4: (0xB2, 0x3B, 0x37, 0xEB, 0x74, 0x10, 0x68, 0x72))
+        var pattern: UnsafeMutableRawPointer?
+        guard VTable.method(element, 14, PatternAs.self)(element, 10024, &iid, &pattern) == 0, let pattern else { return nil }  // GetCurrentPatternAs(UIA_TextPattern2Id)
+        defer { VTable.release(pattern) }
+        typealias CaretRange = @convention(c) (UnsafeMutableRawPointer, UnsafeMutablePointer<Int32>, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> HRESULT
+        var active: Int32 = 0
+        var range: UnsafeMutableRawPointer?
+        guard VTable.method(pattern, 10, CaretRange.self)(pattern, &active, &range) == 0 else { return nil }  // GetCaretRange
+        return range
+    }
 
-        // TextPattern.GetSelection: the (usually empty) selection sits at the caret.
+    /// TextPattern.GetSelection()[0]: the (usually empty) selection sits at the caret. Retained.
+    private static func selectionRange(_ element: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
         var iid = GUID(Data1: 0x32EB_A289, Data2: 0x3583, Data3: 0x42C9, Data4: (0x9C, 0x59, 0x3B, 0x6D, 0x9A, 0x1E, 0x9B, 0x6A))
         var pattern: UnsafeMutableRawPointer?
-        guard patternAs(element, 10014, &iid, &pattern) == 0, let pattern else { return nil }  // UIA_TextPatternId
+        guard VTable.method(element, 14, PatternAs.self)(element, 10014, &iid, &pattern) == 0, let pattern else { return nil }  // GetCurrentPatternAs(UIA_TextPatternId)
         defer { VTable.release(pattern) }
         var ranges: UnsafeMutableRawPointer?
         guard VTable.method(pattern, 5, GetObject.self)(pattern, &ranges) == 0, let ranges else { return nil }  // GetSelection
@@ -269,13 +292,50 @@ private enum UIA {
         var count: Int32 = 0
         guard VTable.method(ranges, 3, Length.self)(ranges, &count) == 0, count > 0 else { return nil }  // get_Length
         var range: UnsafeMutableRawPointer?
-        guard VTable.method(ranges, 4, Element.self)(ranges, 0, &range) == 0, let range else { return nil }  // GetElement
+        guard VTable.method(ranges, 4, Element.self)(ranges, 0, &range) == 0 else { return nil }  // GetElement
+        return range
+    }
+
+    static func caret(of element: UnsafeMutableRawPointer) -> RECT? {
+        if let range = caretRange(element) {
+            defer { VTable.release(range) }
+            if let rect = caretRect(of: range) { return rect }
+        }
+        guard let range = selectionRange(element) else { return nil }
         defer { VTable.release(range) }
         // A selection's own box ends at its last character; the caret is usually at its end.
         if let boxes = rectangles(of: range), let last = boxes.last {
             return RECT(left: last.right, top: last.top, right: last.right + 1, bottom: last.bottom)
         }
         return caretRect(of: range)
+    }
+
+    /// The character right before the caret, or the last one of a short selection (a syllable being composed
+    /// shows up as one in some apps).
+    static func characterBeforeCaret(of element: UnsafeMutableRawPointer) -> Character? {
+        guard let range = selectionRange(element) ?? caretRange(element) else { return nil }
+        defer { VTable.release(range) }
+        if let text = text(of: range), !text.isEmpty {
+            return text.count <= 4 ? text.last : nil  // longer: a real selection, not a composition
+        }
+        var copy: UnsafeMutableRawPointer?
+        guard VTable.method(range, 3, GetObject.self)(range, &copy) == 0, let copy else { return nil }  // Clone
+        defer { VTable.release(copy) }
+        typealias MoveEndpoint = @convention(c) (UnsafeMutableRawPointer, Int32, Int32, Int32, UnsafeMutablePointer<Int32>) -> HRESULT
+        var moved: Int32 = 0
+        // MoveEndpointByUnit(Start, TextUnit_Character, -1)
+        guard VTable.method(copy, 14, MoveEndpoint.self)(copy, 0, 0, -1, &moved) == 0, moved != 0 else { return nil }
+        return text(of: copy)?.last
+    }
+
+    /// IUIAutomationTextRange::GetText (up to 16 characters).
+    private static func text(of range: UnsafeMutableRawPointer) -> String? {
+        typealias GetText = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeMutablePointer<UnsafeMutablePointer<WCHAR>?>) -> HRESULT
+        typealias Free = @convention(c) (UnsafeMutablePointer<WCHAR>?) -> Void
+        var text: UnsafeMutablePointer<WCHAR>?
+        guard VTable.method(range, 12, GetText.self)(range, 16, &text) == 0, let text else { return nil }
+        defer { VTable.function("oleaut32.dll", "SysFreeString", Free.self)?(text) }  // a BSTR
+        return String(decodingCString: text, as: UTF16.self)
     }
 
     /// An empty range often has no box: measure the character before it (its right edge is the caret),

@@ -49,6 +49,14 @@ func selfTest(writingTo path: String) -> Int32 {
     check("UI Automation available (caret in Chrome, WinUI, Office)", Caret.automationAvailable)
     let space = KeyStroke.from(ascii: " ").map { KeyStroke(keyCode: $0.keyCode, shift: true) }
     check("Shift+Space replays without Shift (전자/반자 shortcut)", presses(space).count == 2)
+    let (en, ko) = (controller.english, controller.korean)
+    check("Hangul before the caret while 영 is reported → 한",
+          Controller.contradiction(reported: en, typed: "h", before: "소", english: en, korean: ko) == ko)
+    check("the typed letter while 한 is reported → 영",
+          Controller.contradiction(reported: ko, typed: "s", before: "s", english: en, korean: ko) == en)
+    check("agreeing readings are left alone",
+          Controller.contradiction(reported: en, typed: "h", before: "h", english: en, korean: ko) == nil
+          && Controller.contradiction(reported: ko, typed: "h", before: "소", english: en, korean: ko) == nil)
     check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.1.0", than: version))
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)

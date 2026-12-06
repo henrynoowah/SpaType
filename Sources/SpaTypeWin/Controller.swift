@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.4"
+let version = "0.1.0-beta.5"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -35,6 +35,17 @@ final class Controller {
     private var pendingText: String?
     private var caretGeneration: WPARAM = 0
 
+    /// The keys of the line so far, in `lineSource`: re-judged when the IME turns out to have misreported 한/영.
+    private var lineStrokes: [KeyStroke] = []
+    private var lineSource: SourceDescriptor?
+    /// The mode keys are really going through when the IME reports the other one (seen on Windows 11's Notepad:
+    /// 영 while typing 한). Found from what lands before the caret, like the Mac's `staleActual`.
+    private var staleActual: SourceDescriptor?
+    private var staleHits = 0
+    private var verifyGeneration: WPARAM = 0
+    private var verifyTyped: Character?
+    private var verifyReported: SourceDescriptor?
+
     /// Terminals, editors and password managers, as on the Mac (`AppController.excludedBundlePrefixes`).
     private let excludedApps: Set<String> = [
         "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe", "openconsole.exe", "mintty.exe",
@@ -46,9 +57,11 @@ final class Controller {
     enum Message {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
         static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5, update = UINT(WM_APP) + 6
+        static let typed = UINT(WM_APP) + 7
     }
     enum Timer {
         static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3, updateCheck: UINT_PTR = 4
+        static let verify: UINT_PTR = 5
     }
 
     init() {
@@ -74,7 +87,7 @@ final class Controller {
         SetWinEventHook(DWORD(0x3), DWORD(0x3), nil, focusHook, 0, 0, 0)  // EVENT_SYSTEM_FOREGROUND
         SetWinEventHook(DWORD(0x8005), DWORD(0x8005), nil, focusHook, 0, 0, 0)  // EVENT_OBJECT_FOCUS
         Tray.add(window)
-        Caret.start(notifying: window, with: Message.caret)
+        Caret.start(notifying: window, with: Message.caret, characterMessage: Message.typed)
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
         if Updater.justUpdated {
@@ -128,14 +141,20 @@ final class Controller {
         engine.config.spellFix = Prefs.spellFix && judge.isAvailable
 
         if excludedApp || Focus.isPasswordField { resetAll(); return }
+        if vk == UInt32(Key.hangul) {
+            staleActual = nil  // switched by hand: trust the IME's reading again
+            staleHits = 0
+        }
         if vk == UInt32(Key.back) {
             engine.backspace()
+            _ = lineStrokes.popLast()
             if !engine.hasRun, !engine.isLongWord { hidePanel() }
             schedulePause()
             return
         }
         if vk == Key.enter, !shortcut {
             engine.lineBreak()  // keep "wrong source" in mind for the next line
+            lineStrokes = []
             hidePanel()
             return
         }
@@ -146,12 +165,57 @@ final class Controller {
         if engine.currentWord.isEmpty {
             // A new word: read the mode now. It can't change mid-word without a key or click that resets anyway.
             let mode = Focus.koreanLayout ? Focus.hangulMode() : nil
-            let source = mode.map { $0 ? korean : english }
+            let source: SourceDescriptor? = mode == nil ? nil : staleActual ?? (mode == true ? korean : english)
             if source != current { Diagnostics.log("mode \(source?.displayName ?? "unknown") in \(Focus.exeName())") }
             current = source
         }
         guard let current else { resetAll(); return }
+        if lineSource != current { lineStrokes = [] }
+        lineSource = current
+        lineStrokes.append(stroke)
         judge(engine.type(stroke, current: current, alternatives: sources))
+        if staleActual == nil, let typed = stroke.ascii, typed.isLetter {
+            // Once the app has drawn the key, check it landed as the IME said it would.
+            verifyTyped = typed
+            verifyReported = current
+            SetTimer(window, Timer.verify, 60, nil)
+        }
+    }
+
+    /// What the character before the caret says about the mode keys really go through, when it contradicts
+    /// `reported`: Hangul while 영 is reported, or the plain typed letter while 한 is.
+    static func contradiction(reported: SourceDescriptor, typed: Character, before: Character,
+                              english: SourceDescriptor, korean: SourceDescriptor) -> SourceDescriptor? {
+        let hangul = before.unicodeScalars.contains {
+            (0x1100...0x11FF).contains($0.value) || (0x3131...0x318E).contains($0.value) || (0xAC00...0xD7A3).contains($0.value)
+        }
+        if reported == english, hangul { return korean }
+        if reported == korean, !hangul, before.lowercased() == typed.lowercased() { return english }
+        return nil
+    }
+
+    /// The check after a letter came back. Two contradictions in a row: the IME is misreporting in this app;
+    /// judge the line again as typed in the real mode, so the gibberish is caught.
+    func verified(_ generation: WPARAM) {
+        guard enabled, staleActual == nil, generation == verifyGeneration,
+              let reported = verifyReported, reported == current, let typed = verifyTyped
+        else { return }
+        guard let before = Caret.characterBefore,
+              let actual = Self.contradiction(reported: reported, typed: typed, before: before, english: english, korean: korean)
+        else {
+            staleHits = 0
+            return
+        }
+        staleHits += 1
+        guard staleHits >= 2 else { return }
+        Diagnostics.log("typing \(actual.displayName) while the IME reports \(reported.displayName) in \(Focus.exeName())")
+        staleActual = actual
+        current = actual
+        lineSource = actual
+        engine.reset()
+        var last: Suggestion?
+        for key in lineStrokes { last = engine.type(key, current: actual, alternatives: sources) }
+        judge(last)
     }
 
     private func judge(_ suggestion: Suggestion?) {
@@ -193,6 +257,11 @@ final class Controller {
         }
         KillTimer(window, id)
         guard enabled else { return }
+        if id == Timer.verify {
+            verifyGeneration &+= 1
+            Caret.requestCharacterBeforeCaret(verifyGeneration)
+            return
+        }
         if id == Timer.show {
             guard engine.currentWord.isEmpty, let suggestion = engine.currentSuggestion() else { return }
             show(suggestion)
@@ -269,7 +338,8 @@ final class Controller {
     /// batch); pressing 한/영 is the fallback.
     private func apply(_ suggestion: Suggestion, then trailing: [INPUT] = []) {
         let toKorean = suggestion.typesText
-        let viaIME = Focus.setHangulMode(toKorean)
+        // Where the IME misreports its mode, setting it through the IME isn't trusted either: press 한/영.
+        let viaIME = staleActual == nil && Focus.setHangulMode(toKorean)
         let toggle = viaIME ? [] : press(Key.hangul)
         let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
         var inputs: [INPUT] = []
@@ -284,6 +354,8 @@ final class Controller {
         }
         send(inputs + trailing)
         current = nil
+        lineStrokes = []
+        if staleActual != nil { staleActual = suggestion.target }  // 한/영 was pressed: now in the target mode
         Diagnostics.log("applied \(suggestion.from.displayName)→\(suggestion.target.displayName) via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
     }
 
@@ -295,12 +367,17 @@ final class Controller {
         pausedSuggestion = nil
         current = nil
         typingPaused = false
+        lineStrokes = []
+        verifyGeneration &+= 1
+        staleHits = 0
         KillTimer(window, Timer.show)
         KillTimer(window, Timer.pause)
+        KillTimer(window, Timer.verify)
     }
 
     func focusChanged() {
         resetAll()
+        staleActual = nil
         let exe = Focus.exeName()
         excludedApp = excludedApps.contains(exe)
         if !excludedApp { Caret.prepare() }
@@ -340,6 +417,7 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
     case Controller.Message.autoConvert: controller.autoConvert()
     case Controller.Message.caret: controller.caretFound(wParam)
     case Controller.Message.update: Updater.handle(wParam)
+    case Controller.Message.typed: controller.verified(wParam)
     case Controller.Message.tray:
         switch UINT(lParam & 0xFFFF) {
         case 0x202: SettingsWindow.show()  // left button up: the window, as most tray apps do
