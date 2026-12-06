@@ -69,11 +69,11 @@ if arguments.count >= 3, arguments[1] == "--selftest" {
 }
 
 // Restarted by the updater: the old copy must be gone first (it holds the single-instance mutex, and two copies
-// would double every correction). It ends itself right after starting this one; if it's still there after a
-// while, it's stuck, so end it.
+// would double every correction). From beta.6 on it ends itself right after starting this one; beta.4 and .5
+// hang on their way out (seen: SpaTypeWin.exe.old left in Task Manager), so a copy still there after a beat is ended.
 if let flag = arguments.firstIndex(of: "--updated-from"), flag + 1 < arguments.count, let pid = DWORD(arguments[flag + 1]) {
     if let old = OpenProcess(DWORD(0x0010_0000 | 0x1), false, pid) {  // SYNCHRONIZE | PROCESS_TERMINATE
-        if WaitForSingleObject(old, 15_000) != 0 {  // not WAIT_OBJECT_0
+        if WaitForSingleObject(old, 3000) != 0 {  // not WAIT_OBJECT_0
             Diagnostics.log("old copy (pid \(pid)) still running after the update, ending it")
             TerminateProcess(old, 0)
             WaitForSingleObject(old, 3000)
