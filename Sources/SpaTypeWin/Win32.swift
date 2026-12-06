@@ -78,8 +78,13 @@ func press(_ vk: UInt16, shift: Bool = false) -> [INPUT] {
 }
 
 /// The keys of `strokes`, as presses the IME composes exactly as if typed by hand.
+/// Space goes without Shift: it types the same space, and Shift+Space is an IME shortcut (전자/반자 in the Microsoft
+/// Korean IME, which turns English into ｗｉｄｅ letters; 한/영 with some settings). A space typed a beat before
+/// Shift was let go (ㅆ then space) must not replay as that shortcut.
 func presses(_ strokes: [KeyStroke]) -> [INPUT] {
-    strokes.flatMap { stroke in Key.virtualKeys[stroke.keyCode].map { press($0, shift: stroke.shift) } ?? [] }
+    strokes.flatMap { stroke in
+        Key.virtualKeys[stroke.keyCode].map { press($0, shift: stroke.shift && !stroke.isSpace) } ?? []
+    }
 }
 
 /// `text` as Unicode characters (KEYEVENTF_UNICODE): lands as-is, whatever the IME mode.
@@ -134,16 +139,28 @@ enum Focus {
         guard let ime = imeWindow() else { return nil }
         // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_HANGUL = 1)
         guard let open = control(ime, 0x5), let conversion = control(ime, 0x1) else { return nil }
+        let wide = conversion & fullShape != 0
+        if wide != lastFullShape {
+            lastFullShape = wide
+            Diagnostics.log("full-width \(wide ? "on" : "off") in \(exeName())")
+        }
         return open != 0 && conversion & 1 != 0
     }
+
+    /// IME_CMODE_FULLSHAPE: 전자 (ｗｉｄｅ letters).
+    private static let fullShape: UInt = 0x8
+    private static var lastFullShape = false
 
     /// Puts the focused window's IME in 한 or 영 directly, rather than pressing 한/영: a pressed key goes through
     /// the user's remapper (PowerToys swapping 한/영 and Caps Lock would turn it into Caps Lock). Synchronous, so it
     /// lands before any SendInput sent after it. False when the IME can't be reached.
+    /// 전자 (full-width) is always turned off on the way: SpaType never leaves English typing ｗｉｄｅ.
     static func setHangulMode(_ on: Bool) -> Bool {
-        guard let ime = imeWindow(), let conversion = control(ime, 0x1) else { return false }  // IMC_GETCONVERSIONMODE
+        // IMC_GETCONVERSIONMODE; anything past the defined flags is a bad reading: press 한/영 instead.
+        guard let ime = imeWindow(), let conversion = control(ime, 0x1), conversion <= 0xFFFF else { return false }
         if on, control(ime, 0x6, 1) == nil { return false }  // IMC_SETOPENSTATUS
-        return control(ime, 0x2, LPARAM(on ? conversion | 1 : conversion & ~1)) != nil  // IMC_SETCONVERSIONMODE
+        let mode = (on ? conversion | 1 : conversion & ~1) & ~fullShape
+        return control(ime, 0x2, LPARAM(mode)) != nil  // IMC_SETCONVERSIONMODE
     }
 
     private static func imeWindow() -> HWND? {

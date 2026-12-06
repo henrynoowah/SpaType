@@ -62,7 +62,7 @@ enum SettingsWindow {
     private(set) static var handle: HWND?
 
     private enum ID: Int {
-        case autoConvert = 101, enterAccepts, spellFix, typoFixDelay, enabled, startAtLogin, diagnostics, openLog, reset
+        case autoConvert = 101, enterAccepts, spellFix, typoFixDelay, enabled, startAtLogin, diagnostics, openLog, reset, update
     }
 
     private enum Kind { case combo, check, button }
@@ -164,6 +164,22 @@ enum SettingsWindow {
         EnableWindow(controls[.typoFixDelay] ?? nil, spellAvailable && Prefs.spellFix)
         EnableWindow(controls[.openLog] ?? nil, Diagnostics.enabled)
 
+        if Updater.isSupported {
+            let button = controls[.update] ?? nil
+            if Updater.isInstalling {
+                setCaption(.update, "설치하는 중이에요. 끝나면 SpaType이 다시 실행돼요.")
+                SetWindowTextW(button, wide("설치 중…"))
+            } else if let release = Updater.available {
+                setCaption(.update, "\(release.version)이(가) 나왔어요 (지금 \(version)). 설치하면 SpaType이 다시 실행돼요.")
+                SetWindowTextW(button, wide("설치"))
+            } else {
+                setCaption(.update, Updater.isChecking ? "새 버전을 확인하는 중이에요."
+                    : Updater.hasChecked ? "\(version)이 최신 버전이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요."
+                    : "지금 \(version)이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요.")
+                SetWindowTextW(button, wide("확인"))
+            }
+            EnableWindow(button, !Updater.isInstalling && !Updater.isChecking)
+        }
         setCaption(.autoConvert, Prefs.autoConvert.caption)
         setCaption(.spellFix, !spellAvailable
             ? "영어 맞춤법 검사기를 찾을 수 없어요. Windows 언어 설정에 영어(미국)를 추가하면 쓸 수 있어요."
@@ -197,6 +213,9 @@ enum SettingsWindow {
         row(.diagnostics, "진단 기록 남기기",
             "앱 이름, 한/영 상태, 캐럿을 찾은 방법, 오류를 이 PC의 기록 파일에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.",
             check: true, extra: (.openLog, "기록 열기"))
+        if Updater.isSupported {  // the Store updates its own package
+            row(.update, "업데이트", "", button: "확인")
+        }
 
         let versionText = staticText("SpaType \(version) (베타)", gray: true)
         let reset = Control(window: button(.reset, "기본값으로 초기화"), kind: .button, title: "기본값으로 초기화")
@@ -310,13 +329,13 @@ enum SettingsWindow {
             DrawTextW(dc, &text, -1, &rect, UINT(0x400 | 0x10 | 0x800))  // DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX
             return rect.bottom
         }
-        func buttonWidth(_ title: String) -> Int32 {
+        func buttonWidth(_ button: HWND?) -> Int32 {
             let previous = SelectObject(dc, UnsafeMutableRawPointer(bodyFont))
             defer { SelectObject(dc, previous) }
             var size = SIZE()
-            let text = wide(title)
+            let text = self.text(of: button)  // its current label ("확인" / "설치")
             GetTextExtentPoint32W(dc, text, Int32(text.count - 1), &size)
-            return size.cx + px(28)
+            return max(size.cx + px(28), px(72))
         }
         func place(_ window: HWND?, _ x: Int32, _ y: Int32, _ w: Int32, _ h: Int32) {
             MoveWindow(window, x, y, w, h, true)
@@ -353,7 +372,7 @@ enum SettingsWindow {
                         controlHeight = max(controlHeight, checkSize)
                         right -= checkSize + px(8)
                     case .button:
-                        let w = buttonWidth(control.title)
+                        let w = buttonWidth(control.window)
                         place(control.window, right - w, y - px(4), w, buttonHeight)
                         controlHeight = max(controlHeight, buttonHeight - px(4))
                         right -= w + px(8)
@@ -364,7 +383,7 @@ enum SettingsWindow {
         }
         if let footer {
             y += px(4)
-            let w = buttonWidth(footer.reset.title)
+            let w = buttonWidth(footer.reset.window)
             place(footer.reset.window, width - margin - w, y, w, buttonHeight)
             let versionHeight = height(of: footer.version, font: bodyFont, width: width - 3 * margin - w)
             place(footer.version, margin, y + (buttonHeight - versionHeight) / 2, width - 3 * margin - w, versionHeight)
@@ -428,6 +447,8 @@ enum SettingsWindow {
         case .diagnostics where changed: Diagnostics.enabled = isChecked(.diagnostics)
         case .openLog where changed: Tray.open(Diagnostics.file.path)
         case .reset where changed: Prefs.reset()
+        case .update where changed:
+            if Updater.available != nil { Updater.promptInstall() } else { Updater.check(userInitiated: true) }
         default:
             if id == 2, let handle { DestroyWindow(handle) }  // IDCANCEL: Esc
             return

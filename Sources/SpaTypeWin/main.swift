@@ -47,6 +47,9 @@ func selfTest(writingTo path: String) -> Int32 {
           judge.correction(of: "recieve", language: "en") ?? "nil")
     check("'hello' needs no correction", judge.correction(of: "hello", language: "en") == nil)
     check("UI Automation available (caret in Chrome, WinUI, Office)", Caret.automationAvailable)
+    let space = KeyStroke.from(ascii: " ").map { KeyStroke(keyCode: $0.keyCode, shift: true) }
+    check("Shift+Space replays without Shift (전자/반자 shortcut)", presses(space).count == 2)
+    check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.1.0", than: version))
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
     return failures
@@ -57,10 +60,20 @@ if arguments.count >= 3, arguments[1] == "--selftest" {
     exit(selfTest(writingTo: arguments[2]))
 }
 
+// Restarted by the updater: let the old copy quit first (it holds the single-instance mutex).
+if let flag = arguments.firstIndex(of: "--updated-from"), flag + 1 < arguments.count, let pid = DWORD(arguments[flag + 1]) {
+    if let old = OpenProcess(DWORD(0x0010_0000), false, pid) {  // SYNCHRONIZE
+        WaitForSingleObject(old, 5000)
+        CloseHandle(old)
+    }
+    Updater.justUpdated = true
+}
+
 // One SpaType at a time (a second copy would double every correction).
 _ = CreateMutexW(nil, false, wide("SpaTypeWin.SingleInstance"))
 if GetLastError() == DWORD(183) { exit(0) }  // ERROR_ALREADY_EXISTS
 
+Updater.removeLeftovers()
 controller.start()
 var message = MSG()
 while GetMessageW(&message, nil, 0, 0) {
