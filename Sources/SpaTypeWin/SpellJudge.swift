@@ -36,6 +36,19 @@ final class SpellJudge: WordJudging {
         return suggestions(for: word).contains { Engine.editDistance($0.lowercased(), lower) <= 1 } ? 0.45 : 0.1
     }
 
+    /// The checker's top suggestion when it is clearly the one meant (same rule as the Mac's `SpellJudge`):
+    /// with several words one edit away the first can be wrong ("helo" → help), so then only a swapped pair
+    /// ("recieve" → receive) is trusted. English only: Korean is never misspelled to Windows here.
+    func correction(of word: String, language: String) -> String? {
+        guard language == "en", isMisspelled(word) == true else { return nil }
+        let guesses = suggestions(for: word)
+        let lower = word.lowercased()
+        let close = guesses.filter { Engine.editDistance($0.lowercased(), lower, transpositions: true) <= 1 }
+        guard let top = guesses.first, close.first == top else { return nil }
+        let swapped = Engine.editDistance(top.lowercased(), lower) == 2
+        return close.count == 1 || swapped ? top : nil
+    }
+
     func isMisspelled(_ word: String) -> Bool? {
         guard let checker else { return nil }
         var errors: UnsafeMutableRawPointer?

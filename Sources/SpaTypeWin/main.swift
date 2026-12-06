@@ -1,5 +1,6 @@
 // SpaType for Windows (beta): tray app. Notices text typed in the wrong 한/영 mode, shows the fix under the caret,
-// and Tab applies it. Shares SpaTypeCore (the engine) with the Mac app.
+// and Tab (or Enter, or 자동 변환) applies it. Settings live in a window of their own (Settings.swift).
+// Shares SpaTypeCore (the engine) with the Mac app.
 //
 // `SpaTypeWin.exe --selftest <file>` checks the spell checker and the engine on this machine (used by CI).
 import Foundation
@@ -41,6 +42,11 @@ func selfTest(writingTo path: String) -> Int32 {
     check("한 'ㅗ디ㅣㅐ 재깅' → hello world", toEnglish?.preview == "hello world", toEnglish?.preview ?? "nil")
     let replay = toEnglish?.replay ?? []
     check("…replayed as keys", toEnglish?.typesText == false && !replay.isEmpty && presses(replay).count == 2 * replay.count)
+    check("15 keys: 보통 suggests, 강하게 converts", toKorean.map { !AutoConvert.normal.shouldConvert($0) && AutoConvert.eager.shouldConvert($0) } == true)
+    check("'recieve' is corrected to 'receive'", judge.correction(of: "recieve", language: "en") == "receive",
+          judge.correction(of: "recieve", language: "en") ?? "nil")
+    check("'hello' needs no correction", judge.correction(of: "hello", language: "en") == nil)
+    check("UI Automation available (caret in Chrome, WinUI, Office)", Caret.automationAvailable)
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
     return failures
@@ -58,6 +64,8 @@ if GetLastError() == DWORD(183) { exit(0) }  // ERROR_ALREADY_EXISTS
 controller.start()
 var message = MSG()
 while GetMessageW(&message, nil, 0, 0) {
+    // Tab, Esc and arrow keys inside the settings window.
+    if let settings = SettingsWindow.handle, IsDialogMessageW(settings, &message) { continue }
     TranslateMessage(&message)
     DispatchMessageW(&message)
 }

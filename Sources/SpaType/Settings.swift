@@ -1,32 +1,6 @@
 import AppKit
+import SpaTypeCore
 import SwiftUI
-
-/// How long a wrong-source run must get before it is converted without Tab.
-enum AutoConvert: Int, CaseIterable {
-    case off, gentle, normal, eager
-
-    static let defaultValue = AutoConvert.normal
-
-    /// Keys typed in the run (spaces excluded) before converting on its own.
-    var threshold: Int? {
-        switch self {
-        case .off: return nil
-        case .gentle: return 24
-        case .normal: return 16
-        case .eager: return 10
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .off: return "끄기"
-        case .gentle: return "약하게"
-        case .normal: return "보통"
-        case .eager: return "강하게"
-        }
-    }
-
-}
 
 /// What fixes spelling in the intended language once a wrong-source run is found.
 enum TypoFix: Int, CaseIterable {
@@ -116,12 +90,7 @@ struct SettingsView: View {
         }
     }
 
-    private var caption: String {
-        guard let keys = AutoConvert(rawValue: level)?.threshold else {
-            return "자동으로 바꾸지 않아요. 제안이 뜨면 Tab이나 Shift 두 번으로 바꿔요."
-        }
-        return "다른 입력 소스로 잘못 친 글이 \(keys)타 이상 이어지면 Tab 없이 바로 바꿔요."
-    }
+    private var caption: String { (AutoConvert(rawValue: level) ?? .defaultValue).caption }
 
     var body: some View {
         VStack(spacing: 0) {

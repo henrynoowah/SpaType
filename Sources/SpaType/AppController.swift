@@ -257,12 +257,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// A wrong-source run long enough (per Settings) is converted at the word boundary without Tab.
-    private func shouldAutoConvert(_ suggestion: Suggestion) -> Bool {
-        guard let threshold = Prefs.autoConvert.threshold, suggestion.target.kind != .japaneseRomaji else {
-            return false
-        }
-        return suggestion.replay.filter { !$0.isSpace }.count >= threshold
-    }
+    private func shouldAutoConvert(_ suggestion: Suggestion) -> Bool { Prefs.autoConvert.shouldConvert(suggestion) }
 
     /// While a correction is typing, the user's keys would land in the middle of it (and in the old source):
     /// hold them, and the corrector replays them once it's done. Shortcuts pass through.

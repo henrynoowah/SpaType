@@ -396,4 +396,13 @@ final class EngineTests: XCTestCase {
     func testRunEndsOnCorrectWord() {
         XCTAssertNil(feed("gksrmf hello ", current: en, alternatives: [en, ko]))
     }
+    func testAutoConvertThresholdCountsKeysNotSpaces() throws {
+        // "gksrmffh rkqwkrl " = 15 keys besides the spaces: one short of 보통 (16), past 강하게 (10).
+        let s = try XCTUnwrap(feed("gksrmffh rkqwkrl ", current: en, alternatives: [en, ko]))
+        XCTAssertFalse(AutoConvert.normal.shouldConvert(s))
+        XCTAssertTrue(AutoConvert.eager.shouldConvert(s))
+        XCTAssertFalse(AutoConvert.off.shouldConvert(s))
+        let longer = try XCTUnwrap(feed("gksrmffh rkqwkrl dk ", current: en, alternatives: [en, ko]))
+        XCTAssertTrue(AutoConvert.normal.shouldConvert(longer))
+    }
 }
