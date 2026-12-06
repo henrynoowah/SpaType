@@ -3,6 +3,8 @@ import WinSDK
 /// The suggestion under the caret: topmost, never takes focus, clicks go through it.
 final class Panel {
     private(set) var isVisible = false
+    /// The caret box it was last placed under.
+    private(set) var anchor = RECT()
     private var window: HWND?
 
     // Read by the window procedure (a C callback, so no captures).
@@ -32,9 +34,11 @@ final class Panel {
         Panel.font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Malgun Gothic"))  // DEFAULT_CHARSET, CLEARTYPE_QUALITY
     }
 
-    /// Shows `text` just under `point` (the caret's bottom-left), kept inside that monitor's work area.
-    func show(_ text: String, near point: POINT) {
+    /// Shows `text` just under `caret` (a box in screen pixels), or above it when there's no room below,
+    /// kept inside that monitor's work area.
+    func show(_ text: String, near caret: RECT) {
         guard let window else { return }
+        anchor = caret
         Panel.text = wide(text)
         let dc = GetDC(window)
         let previous = SelectObject(dc, UnsafeMutableRawPointer(Panel.font))
@@ -48,13 +52,14 @@ final class Panel {
         Panel.hintX = Panel.padding + textSize.cx + gap
         let width = Panel.hintX + hintSize.cx + Panel.padding
         let height = max(textSize.cy, hintSize.cy) + 12
-        var x = point.x, y = point.y + 4
+        var x = caret.left, y = caret.bottom + 4
         var monitor = MONITORINFO()
         monitor.cbSize = DWORD(MemoryLayout<MONITORINFO>.size)
-        if GetMonitorInfoW(MonitorFromPoint(point, DWORD(2)), &monitor) {  // MONITOR_DEFAULTTONEAREST
+        var box = caret
+        if GetMonitorInfoW(MonitorFromRect(&box, DWORD(2)), &monitor) {  // MONITOR_DEFAULTTONEAREST
             let area = monitor.rcWork
             x = min(max(x, area.left), area.right - width)
-            if y + height > area.bottom { y = point.y - height - 28 }  // no room below: above the line instead
+            if y + height > area.bottom { y = caret.top - height - 4 }  // no room below: above the line instead
         }
         // HWND_TOPMOST; SWP_NOACTIVATE | SWP_SHOWWINDOW
         SetWindowPos(window, HWND(bitPattern: -1), x, y, width, height, UINT(0x10 | 0x40))

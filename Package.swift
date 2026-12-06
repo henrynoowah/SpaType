@@ -42,6 +42,11 @@ package.targets.append(
             .linkedLibrary("ole32"), .linkedLibrary("advapi32"), .linkedLibrary("dwmapi"),
             // A GUI app: no console window. Swift still starts at main.
             .unsafeFlags(["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"]),
+            // Common Controls 6: the settings window's buttons, check boxes and lists in the current Windows look.
+            .unsafeFlags([
+                "-Xlinker", "/MANIFEST:EMBED",
+                "-Xlinker", "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'",
+            ]),
         ]
     )
 )

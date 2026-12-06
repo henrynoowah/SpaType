@@ -163,13 +163,6 @@ enum Focus {
         return GetWindowLongW(window, -16) & 0x20 != 0  // GWL_STYLE, ES_PASSWORD
     }
 
-    /// Bottom-left of the caret on screen, or nil when the app doesn't report one (Chrome, Electron …).
-    static func caret() -> POINT? {
-        guard let info = threadInfo(), let window = info.hwndCaret else { return nil }
-        var point = POINT(x: info.rcCaret.left, y: info.rcCaret.bottom)
-        return ClientToScreen(window, &point) ? point : nil
-    }
-
     /// File name of the foreground app's exe, lowercased ("code.exe").
     static func exeName() -> String {
         var pid: DWORD = 0
@@ -206,8 +199,13 @@ enum Package {
 
 /// Opt-in (tray menu), like the Mac app. Records app names, IME readings and errors, never what is typed.
 enum Diagnostics {
-    static var enabled = false {
-        didSet { if enabled { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } }
+    /// Kept in `Prefs`, so it stays on across restarts.
+    static var enabled: Bool {
+        get { Prefs.diagnostics }
+        set {
+            Prefs.diagnostics = newValue
+            if newValue { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        }
     }
     /// %LOCALAPPDATA%\SpaType. From the Store package, writes there are redirected into the package's own folder,
     /// so write there directly: that's also a path Explorer can open.
@@ -225,6 +223,7 @@ enum Diagnostics {
             handle.write(data)
             handle.closeFile()
         } else {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: file)
         }
     }

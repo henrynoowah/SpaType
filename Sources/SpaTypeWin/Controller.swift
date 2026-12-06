@@ -2,12 +2,12 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.2"
+let version = "0.1.0-beta.3"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
 
-/// Routes keys to the engine, shows the panel, applies a suggestion on Tab, and runs the tray icon.
+/// Routes keys to the engine, shows the panel, applies a suggestion on Tab (or Enter, or on its own), and runs the tray icon.
 /// Everything runs on the main thread: hooks, timers and window messages all arrive through its message loop.
 ///
 /// Windows differs from the Mac in one way that shapes all of this: Korean is one input source (Microsoft IME)
@@ -27,7 +27,13 @@ final class Controller {
     private var current: SourceDescriptor?
     private var pausedSuggestion: Suggestion?
     private var excludedApp = false
-    private var swallowTabUp = false
+    /// Tab or Enter whose key-down accepted a suggestion: its key-up is swallowed too.
+    private var swallowedUpKey: UInt32?
+    /// Typing stopped for `Prefs.typoFixDelay` with the panel up: the word being typed counts as finished.
+    private var typingPaused = false
+    /// What the panel will show once the caret lookup for `caretGeneration` comes back.
+    private var pendingText: String?
+    private var caretGeneration: WPARAM = 0
 
     /// Terminals, editors and password managers, as on the Mac (`AppController.excludedBundlePrefixes`).
     private let excludedApps: Set<String> = [
@@ -39,9 +45,10 @@ final class Controller {
 
     enum Message {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
+        static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5
     }
     enum Timer {
-        static let show: UINT_PTR = 1, pause: UINT_PTR = 2
+        static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3
     }
 
     init() {
@@ -67,25 +74,32 @@ final class Controller {
         SetWinEventHook(DWORD(0x3), DWORD(0x3), nil, focusHook, 0, 0, 0)  // EVENT_SYSTEM_FOREGROUND
         SetWinEventHook(DWORD(0x8005), DWORD(0x8005), nil, focusHook, 0, 0, 0)  // EVENT_OBJECT_FOCUS
         Tray.add(window)
+        Caret.start(notifying: window, with: Message.caret)
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
     }
 
-    // MARK: Hook (synchronous: decides only whether Tab is ours)
+    // MARK: Hook (synchronous: decides only whether Tab / Enter is ours)
 
     /// Called for every key system-wide, so it only posts the key and returns. True swallows the key.
     func keyboard(down: Bool, vk: UInt32, ours: Bool) -> Bool {
         if ours { return false }  // our own SendInput; other injected keys (remapped 한/영) go on like typed ones
-        if vk == UInt32(Key.tab) {
+        let isTab = vk == UInt32(Key.tab), isEnter = vk == Key.enter
+        if isTab || (isEnter && Prefs.enterAccepts) {
             if !down {
-                defer { swallowTabUp = false }
-                return swallowTabUp
+                guard swallowedUpKey == vk else { return false }
+                swallowedUpKey = nil
+                return true
             }
-            guard enabled, panel.isVisible, !isDown(0x10), !isDown(0x11), !isDown(0x12), !isDown(0x5B) else { return false }
-            // What gets applied is worked out once the keys posted before this Tab have reached the engine.
-            swallowTabUp = true
-            PostMessageW(window, Message.accept, 0, 0)
-            return true
+            // No modifiers: Shift+Enter stays a plain line break in chat apps.
+            let modified = isDown(0x10) || isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)
+            if enabled, panel.isVisible, !modified {
+                // What gets applied is worked out once the keys posted before this one have reached the engine.
+                swallowedUpKey = vk
+                PostMessageW(window, Message.accept, isEnter ? 1 : 0, 0)
+                return true
+            }
+            if isTab { return false }
         }
         if down {
             let shortcut = isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)
@@ -99,20 +113,23 @@ final class Controller {
 
     func handleKey(vk: UInt32, flags: Int) {
         KillTimer(window, Timer.pause)
+        KillTimer(window, Timer.typoFix)
         pausedSuggestion = nil
+        typingPaused = false
         guard enabled, !Key.modifiers.contains(vk) else { return }
         let shortcut = flags & 2 != 0
+        engine.config.spellFix = Prefs.spellFix && judge.isAvailable
 
         if excludedApp || Focus.isPasswordField { resetAll(); return }
         if vk == UInt32(Key.back) {
             engine.backspace()
-            if !engine.hasRun, !engine.isLongWord { panel.hide() }
+            if !engine.hasRun, !engine.isLongWord { hidePanel() }
             schedulePause()
             return
         }
         if vk == Key.enter, !shortcut {
             engine.lineBreak()  // keep "wrong source" in mind for the next line
-            panel.hide()
+            hidePanel()
             return
         }
         guard !shortcut, let stroke = Key.stroke(vk: vk, shift: flags & 1 != 0) else {
@@ -131,12 +148,30 @@ final class Controller {
     }
 
     private func judge(_ suggestion: Suggestion?) {
-        if suggestion != nil {
-            SetTimer(window, Timer.show, 40, nil)  // let the app draw the space so the caret is current
+        if let suggestion {
+            if Prefs.autoConvert.shouldConvert(suggestion) {
+                // Converted without Tab, once the keys already typed after this one have reached the engine.
+                PostMessageW(window, Message.autoConvert, 0, 0)
+            } else {
+                SetTimer(window, Timer.show, 40, nil)  // let the app draw the space so the caret is current
+            }
         } else {
-            if !engine.hasRun, !engine.isLongWord { panel.hide() }
+            if !engine.hasRun, !engine.isLongWord { hidePanel() }
             schedulePause()
         }
+    }
+
+    /// A wrong-mode run long enough for Settings → 자동 변환, judged again with every key typed since.
+    func autoConvert() {
+        guard enabled else { return }
+        guard let suggestion = engine.currentSuggestion(includingCurrentWord: true),
+              Prefs.autoConvert.shouldConvert(suggestion)
+        else {
+            SetTimer(window, Timer.show, 40, nil)  // no longer converts on its own: just suggest
+            return
+        }
+        resetAll()
+        apply(suggestion)
     }
 
     private func schedulePause() {
@@ -152,38 +187,76 @@ final class Controller {
             show(suggestion)
         } else if id == Timer.pause {
             guard let current, let suggestion = engine.pauseSuggestion(current: current, alternatives: sources) else {
-                if !engine.hasRun { panel.hide() }
+                if !engine.hasRun { hidePanel() }
                 return
             }
             pausedSuggestion = suggestion
             show(suggestion)
+        } else if id == Timer.typoFix {
+            // Typing paused with the panel up: fix the word being typed too (as the Mac does).
+            guard panel.isVisible || pendingText != nil, let suggestion = engineSuggestion() else { return }
+            typingPaused = true
+            show(suggestion)
         }
     }
 
+    /// Asks for the caret (on the caret thread); the panel shows when the answer comes back.
     private func show(_ suggestion: Suggestion) {
+        let text = (typingPaused ? engine.finishingWord(suggestion) : suggestion).preview
+        pendingText = text
+        if panel.isVisible { panel.show(text, near: panel.anchor) }  // new text now, moved when the caret is in
+        caretGeneration &+= 1
+        Caret.request(caretGeneration)
+        if !typingPaused, Prefs.spellFix, judge.isAvailable {
+            SetTimer(window, Timer.typoFix, UINT(Prefs.typoFixDelay), nil)
+        }
+    }
+
+    /// The caret lookup for `generation` is done.
+    func caretFound(_ generation: WPARAM) {
+        guard enabled, generation == caretGeneration, let text = pendingText else { return }
         var cursor = POINT()
         GetCursorPos(&cursor)
-        // ponytail: no caret in Chrome/Electron → near the mouse; UI Automation's TextPattern would find it.
-        panel.show(suggestion.preview, near: Focus.caret() ?? POINT(x: cursor.x, y: cursor.y + 16))
+        // No caret anywhere (some games, old toolkits): near the mouse, as before.
+        let mouse = RECT(left: cursor.x, top: cursor.y, right: cursor.x + 1, bottom: cursor.y + 16)
+        panel.show(text, near: Caret.result ?? mouse)
+    }
+
+    private func hidePanel() {
+        panel.hide()
+        pendingText = nil
+        caretGeneration &+= 1  // a lookup still running is no longer wanted
+        KillTimer(window, Timer.typoFix)
     }
 
     // MARK: Accept
 
-    func accept() {
-        let suggestion = engine.currentSuggestion(includingCurrentWord: true)
+    /// What accepting would do now, from the engine's current state rather than what the panel last showed.
+    private func engineSuggestion() -> Suggestion? {
+        engine.currentSuggestion(includingCurrentWord: true)
             ?? current.flatMap { engine.pauseSuggestion(current: $0, alternatives: sources) }
             ?? pausedSuggestion
-        guard let suggestion, panel.isVisible else {
-            send(press(Key.tab))  // the panel went away before we got here: give the app its Tab back
-            return
-        }
-        resetAll()
-        apply(suggestion)
     }
 
-    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode — in one batch.
-    /// The mode is set through the IME first (immediate, unlike the queued batch); pressing 한/영 is the fallback.
-    private func apply(_ suggestion: Suggestion) {
+    /// Tab, or Enter (`enter`) with Settings → Enter로도 바꾸기: Enter ends the word being typed, so it is
+    /// spell-fixed too, and is typed after the fix so a chat message goes out corrected.
+    func accept(enter: Bool) {
+        let returnKey = enter ? press(UInt16(Key.enter)) : []
+        engine.config.spellFix = Prefs.spellFix && judge.isAvailable
+        guard let found = engineSuggestion(), panel.isVisible else {
+            // The panel went away before we got here: give the app its key back.
+            send(enter ? returnKey : press(Key.tab))
+            return
+        }
+        let suggestion = enter || typingPaused ? engine.finishingWord(found) : found
+        resetAll()
+        apply(suggestion, then: returnKey)
+    }
+
+    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode — in one batch
+    /// (with `trailing` keys at the end). The mode is set through the IME first (immediate, unlike the queued
+    /// batch); pressing 한/영 is the fallback.
+    private func apply(_ suggestion: Suggestion, then trailing: [INPUT] = []) {
         let toKorean = suggestion.typesText
         let viaIME = Focus.setHangulMode(toKorean)
         let toggle = viaIME ? [] : press(Key.hangul)
@@ -198,7 +271,7 @@ final class Controller {
             // composition would only remove one jamo); then delete and replay the keys in 영.
             inputs += toggle + deletes + presses(suggestion.replay)
         }
-        send(inputs)
+        send(inputs + trailing)
         current = nil
         Diagnostics.log("applied \(suggestion.from.displayName)→\(suggestion.target.displayName) via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
     }
@@ -207,9 +280,10 @@ final class Controller {
 
     func resetAll() {
         engine.reset()
-        panel.hide()
+        hidePanel()
         pausedSuggestion = nil
         current = nil
+        typingPaused = false
         KillTimer(window, Timer.show)
         KillTimer(window, Timer.pause)
     }
@@ -218,6 +292,7 @@ final class Controller {
         resetAll()
         let exe = Focus.exeName()
         excludedApp = excludedApps.contains(exe)
+        if !excludedApp { Caret.prepare() }
     }
 }
 
@@ -250,9 +325,15 @@ private let focusHook: WINEVENTPROC = { _, _, _, _, _, _, _ in
 private let mainProc: WNDPROC = { window, message, wParam, lParam in
     switch message {
     case Controller.Message.key: controller.handleKey(vk: UInt32(wParam), flags: Int(lParam))
-    case Controller.Message.accept: controller.accept()
+    case Controller.Message.accept: controller.accept(enter: wParam == 1)
+    case Controller.Message.autoConvert: controller.autoConvert()
+    case Controller.Message.caret: controller.caretFound(wParam)
     case Controller.Message.tray:
-        if [0x202, 0x205].contains(UINT(lParam & 0xFFFF)) { Tray.showMenu(window) }  // left / right button up
+        switch UINT(lParam & 0xFFFF) {
+        case 0x202: SettingsWindow.show()  // left button up: the window, as most tray apps do
+        case 0x205: Tray.showMenu(window)  // right button up
+        default: break
+        }
     case UINT(WM_TIMER): controller.timerFired(UINT_PTR(wParam))
     case UINT(WM_COMMAND): Tray.command(Int(wParam & 0xFFFF))
     default: return DefWindowProcW(window, message, wParam, lParam)
@@ -264,7 +345,7 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
 
 enum Tray {
     enum Item: Int {
-        case toggle = 1, startAtLogin, diagnostics, openLog, releases, report, quit
+        case toggle = 1, settings, openLog, releases, report, quit
     }
 
     static func add(_ window: HWND?) {
@@ -292,7 +373,7 @@ enum Tray {
     }
 
     /// SpaType.ico next to the exe, else the generic app icon.
-    private static func icon() -> HICON? {
+    static func icon() -> HICON? {
         var buffer = [WCHAR](repeating: 0, count: 1024)
         let length = Int(GetModuleFileNameW(nil, &buffer, DWORD(buffer.count)))
         let exe = String(decoding: buffer.prefix(length), as: UTF16.self)
@@ -316,9 +397,7 @@ enum Tray {
         if !controller.judge.isAvailable { add("영어 맞춤법 검사기를 찾을 수 없어요", nil, disabled: true) }
         separator()
         add("켜기", .toggle, checked: controller.enabled)
-        // From the Store, sign-in start is the package's startup task, which the user controls in Settings.
-        if Package.isPackaged { add("로그인할 때 실행 설정…", .startAtLogin) } else { add("로그인할 때 실행", .startAtLogin, checked: StartAtLogin.isOn) }
-        add("진단 기록 남기기", .diagnostics, checked: Diagnostics.enabled)
+        add("설정…", .settings)
         if Diagnostics.enabled { add("진단 기록 열기", .openLog) }
         separator()
         if !Package.isPackaged { add("새 버전 확인…", .releases) }  // the Store updates it
@@ -338,9 +417,8 @@ enum Tray {
         case .toggle:
             controller.enabled.toggle()
             controller.resetAll()
-        case .startAtLogin:
-            if Package.isPackaged { open("ms-settings:startupapps") } else { StartAtLogin.isOn.toggle() }
-        case .diagnostics: Diagnostics.enabled.toggle()
+            SettingsWindow.refresh()
+        case .settings: SettingsWindow.show()
         case .openLog: open(Diagnostics.file.path)
         case .releases: open("https://github.com/henrynoowah/SpaType/releases")
         case .report: open("https://github.com/henrynoowah/SpaType/issues/new")
@@ -351,7 +429,7 @@ enum Tray {
         }
     }
 
-    private static func open(_ target: String) {
+    static func open(_ target: String) {
         ShellExecuteW(nil, wide("open"), wide(target), nil, nil, 1)  // SW_SHOWNORMAL
     }
 }
