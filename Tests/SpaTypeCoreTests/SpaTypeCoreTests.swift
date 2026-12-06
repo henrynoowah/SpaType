@@ -72,7 +72,7 @@ private struct FakeJudge: WordJudging {
     ]
     init(extra: Set<String> = []) { words["en"]!.formUnion(extra) }
     /// One letter off a real word ("wkf" ~ "wok"): SpellJudge scores these 0.45.
-    let nearMisses: Set<String> = ["wkf"]
+    let nearMisses: Set<String> = ["wkf", "englush"]
     func plausibility(of word: String, language: String) -> Double {
         if words[language]?.contains(word.lowercased()) == true { return 1.0 }
         return language == "en" && nearMisses.contains(word.lowercased()) ? 0.45 : 0.1
@@ -422,5 +422,14 @@ final class EngineTests: XCTestCase {
         var last: Suggestion?
         for stroke in KeyStroke.from(ascii: "this is english ") { last = engine.type(stroke, current: ko, alternatives: [en, ko]) ?? last }
         XCTAssertEqual(try XCTUnwrap(last).preview, "this is english")
+    }
+    func testTypoAtTheEndKeepsTheRun() throws {
+        // "소ㅑㄴ ㅑㄴ 두히ㅕ노": the last word is a typo (englush), and 두히ㅕ노 has a stray vowel.
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge(extra: ["this", "is"]))
+        var last: Suggestion?
+        for stroke in KeyStroke.from(ascii: "this is englush ") { last = engine.type(stroke, current: ko, alternatives: [en, ko]) }
+        let s = try XCTUnwrap(last)
+        XCTAssertEqual(s.preview, "this is englush")
+        XCTAssertEqual(s.deleteCount, "소ㅑㄴ ㅑㄴ 두히ㅕ노 ".count)
     }
 }

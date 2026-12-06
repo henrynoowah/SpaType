@@ -49,6 +49,8 @@ func selfTest(writingTo path: String) -> Int32 {
     check("UI Automation available (caret in Chrome, WinUI, Office)", Caret.automationAvailable)
     let space = KeyStroke.from(ascii: " ").map { KeyStroke(keyCode: $0.keyCode, shift: true) }
     check("Shift+Space replays without Shift (전자/반자 shortcut)", presses(space).count == 2)
+    let typo = feed("this is englush ", current: controller.korean)
+    check("한 'this is englush' (typo last) is still caught", typo?.preview == "this is englush", typo?.preview ?? "nil")
     let (en, ko) = (controller.english, controller.korean)
     check("Hangul before the caret while 영 is reported → 한",
           Controller.contradiction(reported: en, typed: "h", before: "소", english: en, korean: ko) == ko)

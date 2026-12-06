@@ -61,8 +61,15 @@ final class Controller {
     }
     enum Timer {
         static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3, updateCheck: UINT_PTR = 4
-        static let verify: UINT_PTR = 5
+        static let verify: UINT_PTR = 5, finishSwitch: UINT_PTR = 6
     }
+
+    /// A 영→한 fix whose text is in but whose switch to 한 waits for the app to take the keys first.
+    private var switching: (tail: [KeyStroke], deleted: Int)?
+    /// Keys typed while `switching`: held back, then typed through the IME once it's in 한.
+    private var heldKeys: [(vk: UInt32, shift: Bool)] = []
+    private var heldKeyUps: Set<UInt32> = []
+    private var lastBeforeKind = ""
 
     init() {
         let className = wideForever("SpaTypeMain")
@@ -104,6 +111,14 @@ final class Controller {
     /// Called for every key system-wide, so it only posts the key and returns. True swallows the key.
     func keyboard(down: Bool, vk: UInt32, ours: Bool) -> Bool {
         if ours { return false }  // our own SendInput; other injected keys (remapped 한/영) go on like typed ones
+        if !down, heldKeyUps.remove(vk) != nil { return true }
+        if down, switching != nil, !(isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)),
+           Key.stroke(vk: vk, shift: false) != nil {
+            // Typed right after a 영→한 fix, before the switch to 한: held, then typed in 한.
+            heldKeys.append((vk, isDown(0x10)))
+            heldKeyUps.insert(vk)
+            return true
+        }
         let isTab = vk == UInt32(Key.tab), isEnter = vk == Key.enter
         if isTab || (isEnter && Prefs.enterAccepts) {
             if !down {
@@ -200,7 +215,16 @@ final class Controller {
         guard enabled, staleActual == nil, generation == verifyGeneration,
               let reported = verifyReported, reported == current, let typed = verifyTyped
         else { return }
-        guard let before = Caret.characterBefore,
+        let read = Caret.characterBefore
+        let kind = read.map { c in
+            c.unicodeScalars.contains { (0x1100...0x11FF).contains($0.value) || (0x3131...0x318E).contains($0.value) || (0xAC00...0xD7A3).contains($0.value) }
+                ? "hangul" : c.isASCII && c.isLetter ? "latin" : "other"
+        } ?? "none"
+        if kind != lastBeforeKind {
+            lastBeforeKind = kind  // what kind of character, never which one
+            Diagnostics.log("before-caret read: \(kind) in \(Focus.exeName())")
+        }
+        guard let before = read,
               let actual = Self.contradiction(reported: reported, typed: typed, before: before, english: english, korean: korean)
         else {
             staleHits = 0
@@ -256,6 +280,10 @@ final class Controller {
             return
         }
         KillTimer(window, id)
+        if id == Timer.finishSwitch {
+            finishSwitch()
+            return
+        }
         guard enabled else { return }
         if id == Timer.verify {
             verifyGeneration &+= 1
@@ -333,35 +361,54 @@ final class Controller {
         apply(suggestion, then: returnKey)
     }
 
-    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode — in one batch
-    /// (with `trailing` keys at the end). The mode is set through the IME first (immediate, unlike the queued
-    /// batch); pressing 한/영 is the fallback.
+    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode.
+    ///
+    /// From 한: switch to 영 first (through the IME, or the 한/영 key as a fallback; leaving 한 also commits the
+    /// syllable being composed, where Backspace would only remove one jamo), then delete and replay the keys.
+    /// From 영: delete and type the text while still in 영, and switch to 한 only once the app has taken them
+    /// (`finishSwitch`). Switched first, the Microsoft Korean IME swallowed the Backspaces in every app, so the
+    /// fix was added after the gibberish instead of replacing it. Setting the mode is a sent message, handled
+    /// before queued input, hence the timer rather than just ordering.
     private func apply(_ suggestion: Suggestion, then trailing: [INPUT] = []) {
-        let toKorean = suggestion.typesText
-        // Where the IME misreports its mode, setting it through the IME isn't trusted either: press 한/영.
-        let viaIME = staleActual == nil && Focus.setHangulMode(toKorean)
-        let toggle = viaIME ? [] : press(Key.hangul)
         let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
-        var inputs: [INPUT] = []
-        if toKorean {
-            // From 영: type the finished text directly (Unicode lands as-is in 한). A syllable still being
-            // composed (accepted mid-word) goes through the IME afterwards so the next key can join it.
-            inputs += deletes + typing(suggestion.replacement) + toggle + presses(suggestion.tailReplay)
-        } else {
-            // From 한: leaving 한 first also commits the syllable being composed (Backspace inside a
-            // composition would only remove one jamo); then delete and replay the keys in 영.
-            inputs += toggle + deletes + presses(suggestion.replay)
-        }
-        send(inputs + trailing)
         current = nil
         lineStrokes = []
-        if staleActual != nil { staleActual = suggestion.target }  // 한/영 was pressed: now in the target mode
-        Diagnostics.log("applied \(suggestion.from.displayName)→\(suggestion.target.displayName) via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
+        if suggestion.typesText {
+            if switching != nil { finishSwitch() }
+            // Unicode lands as-is whatever the mode. A syllable still being composed (accepted mid-word) is
+            // typed through the IME after the switch, so the next key can join it.
+            send(deletes + typing(suggestion.replacement) + trailing)
+            switching = (suggestion.tailReplay, suggestion.deleteCount)
+            SetTimer(window, Timer.finishSwitch, 100, nil)
+            return
+        }
+        // Where the IME misreports its mode, setting it through the IME isn't trusted either: press 한/영.
+        let viaIME = staleActual == nil && Focus.setHangulMode(false)
+        send((viaIME ? [] : press(Key.hangul)) + deletes + presses(suggestion.replay) + trailing)
+        if staleActual != nil { staleActual = english }  // 한/영 was pressed: now in 영
+        Diagnostics.log("applied 한→영 via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
+    }
+
+    /// The second half of a 영→한 fix: switch to 한, finish the syllable being composed, and type what was
+    /// held back meanwhile (then let the engine see those keys too).
+    private func finishSwitch() {
+        guard let pending = switching else { return }
+        switching = nil
+        KillTimer(window, Timer.finishSwitch)
+        let viaIME = staleActual == nil && Focus.setHangulMode(true)
+        let held = heldKeys
+        heldKeys = []
+        let strokes = held.compactMap { Key.stroke(vk: $0.vk, shift: $0.shift) }
+        send((viaIME ? [] : press(Key.hangul)) + presses(pending.tail) + presses(strokes))
+        if staleActual != nil { staleActual = korean }  // 한/영 was pressed: now in 한
+        Diagnostics.log("applied 영→한, \(pending.deleted) deleted first, then 한 via \(viaIME ? "ime" : "key"), \(held.count) keys held, in \(Focus.exeName())")
+        for key in held where enabled { handleKey(vk: key.vk, flags: key.shift ? 1 : 0) }
     }
 
     // MARK: Resets
 
     func resetAll() {
+        if switching != nil { finishSwitch() }  // never lose the switch or the held keys
         engine.reset()
         hidePanel()
         pausedSuggestion = nil
