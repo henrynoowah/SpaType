@@ -243,9 +243,11 @@ public final class Engine {
             runWords.append(typed)
             leadingWords = []
         } else if let target = runTarget {
-            if score(word, in: target) >= config.extendMin || !looksCorrect(word, in: current) {
+            let targetScore = score(word, in: target)
+            if targetScore >= config.extendMin || !looksCorrect(word, in: current) || targetScore > score(word, in: current) {
                 // Inside a run, keep going unless the word is clearly meant for the current source.
-                // Typos, numbers and short words ride along so the whole sentence gets fixed at once.
+                // Typos, numbers and short words ride along so the whole sentence gets fixed at once:
+                // "englush" (a near miss, 0.45) reads better than 두히ㅕ노 (a stray vowel, 0.375).
                 runWords.append(typed)
             } else {
                 clearRun()
