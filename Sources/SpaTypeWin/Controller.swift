@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.3"
+let version = "0.1.0-beta.4"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -45,10 +45,10 @@ final class Controller {
 
     enum Message {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
-        static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5
+        static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5, update = UINT(WM_APP) + 6
     }
     enum Timer {
-        static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3
+        static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3, updateCheck: UINT_PTR = 4
     }
 
     init() {
@@ -77,6 +77,13 @@ final class Controller {
         Caret.start(notifying: window, with: Message.caret)
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
+        if Updater.justUpdated {
+            Tray.notify("SpaType \(version)(으)로 업데이트했어요", "트레이 아이콘을 클릭하면 설정을 볼 수 있어요.", onClick: SettingsWindow.show)
+        }
+        if Updater.isSupported {
+            Updater.check(userInitiated: false)
+            SetTimer(window, Timer.updateCheck, 86_400_000, nil)  // and once a day, like the Mac
+        }
     }
 
     // MARK: Hook (synchronous: decides only whether Tab / Enter is ours)
@@ -180,6 +187,10 @@ final class Controller {
     }
 
     func timerFired(_ id: UINT_PTR) {
+        if id == Timer.updateCheck {
+            Updater.check(userInitiated: false)  // repeats; not a typing timer
+            return
+        }
         KillTimer(window, id)
         guard enabled else { return }
         if id == Timer.show {
@@ -328,10 +339,12 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
     case Controller.Message.accept: controller.accept(enter: wParam == 1)
     case Controller.Message.autoConvert: controller.autoConvert()
     case Controller.Message.caret: controller.caretFound(wParam)
+    case Controller.Message.update: Updater.handle(wParam)
     case Controller.Message.tray:
         switch UINT(lParam & 0xFFFF) {
         case 0x202: SettingsWindow.show()  // left button up: the window, as most tray apps do
         case 0x205: Tray.showMenu(window)  // right button up
+        case 0x405: Tray.balloonClicked()  // NIN_BALLOONUSERCLICK
         default: break
         }
     case UINT(WM_TIMER): controller.timerFired(UINT_PTR(wParam))
@@ -345,41 +358,71 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
 
 enum Tray {
     enum Item: Int {
-        case toggle = 1, settings, openLog, releases, report, quit
+        case toggle = 1, settings, openLog, checkUpdate, installUpdate, report, quit
     }
 
-    static func add(_ window: HWND?) {
+    /// What clicking the current notification balloon does.
+    private static var onBalloonClick: (() -> Void)?
+
+    private static func iconData(_ window: HWND?) -> NOTIFYICONDATAW {
         var data = NOTIFYICONDATAW()
         data.cbSize = DWORD(MemoryLayout<NOTIFYICONDATAW>.size)
         data.hWnd = window
         data.uID = 1
+        return data
+    }
+
+    /// Copies `text` into a fixed-size WCHAR field of NOTIFYICONDATAW, cut to fit.
+    private static func fill<T>(_ field: inout T, _ text: String) {
+        withUnsafeMutableBytes(of: &field) { buffer in
+            let units = Array(text.utf16.prefix(buffer.count / 2 - 1)) + [0]
+            units.withUnsafeBytes { buffer.copyMemory(from: $0) }
+        }
+    }
+
+    static func add(_ window: HWND?) {
+        var data = iconData(window)
         data.uFlags = UINT(0x1 | 0x2 | 0x4)  // NIF_MESSAGE | NIF_ICON | NIF_TIP
         data.uCallbackMessage = Controller.Message.tray
         data.hIcon = icon()
-        withUnsafeMutableBytes(of: &data.szTip) { buffer in
-            let tip = Array("SpaType \(version)".utf16.prefix(buffer.count / 2 - 1)) + [0]
-            tip.withUnsafeBytes { buffer.copyMemory(from: $0) }
-        }
+        fill(&data.szTip, "SpaType \(version)")
         Shell_NotifyIconW(DWORD(0), &data)  // NIM_ADD
         // ponytail: not re-added if Explorer restarts (TaskbarCreated); restart SpaType in that case.
     }
 
     static func remove(_ window: HWND?) {
-        var data = NOTIFYICONDATAW()
-        data.cbSize = DWORD(MemoryLayout<NOTIFYICONDATAW>.size)
-        data.hWnd = window
-        data.uID = 1
+        var data = iconData(window)
         Shell_NotifyIconW(DWORD(2), &data)  // NIM_DELETE
+    }
+
+    static func setTip(_ text: String) {
+        var data = iconData(controller.window)
+        data.uFlags = UINT(0x4)  // NIF_TIP
+        fill(&data.szTip, text)
+        Shell_NotifyIconW(DWORD(1), &data)  // NIM_MODIFY
+    }
+
+    /// A notification from the tray icon (a toast on Windows 10/11); clicking it runs `onClick`.
+    static func notify(_ title: String, _ text: String, onClick: (() -> Void)? = nil) {
+        var data = iconData(controller.window)
+        data.uFlags = UINT(0x10)  // NIF_INFO
+        data.dwInfoFlags = DWORD(0x1)  // NIIF_INFO
+        fill(&data.szInfoTitle, title)
+        fill(&data.szInfo, text)
+        onBalloonClick = onClick
+        Shell_NotifyIconW(DWORD(1), &data)  // NIM_MODIFY
+    }
+
+    static func balloonClicked() {
+        let action = onBalloonClick
+        onBalloonClick = nil
+        action?()
     }
 
     /// SpaType.ico next to the exe, else the generic app icon.
     static func icon() -> HICON? {
-        var buffer = [WCHAR](repeating: 0, count: 1024)
-        let length = Int(GetModuleFileNameW(nil, &buffer, DWORD(buffer.count)))
-        let exe = String(decoding: buffer.prefix(length), as: UTF16.self)
-        let folder = exe[..<(exe.lastIndex(of: "\\") ?? exe.endIndex)]
         let size = GetSystemMetrics(49)  // SM_CXSMICON
-        if let handle = LoadImageW(nil, wide(folder + "\\SpaType.ico"), UINT(1), size, size, UINT(0x10)) {  // IMAGE_ICON, LR_LOADFROMFILE
+        if let handle = LoadImageW(nil, wide(App.folder + "\\SpaType.ico"), UINT(1), size, size, UINT(0x10)) {  // IMAGE_ICON, LR_LOADFROMFILE
             return handle.assumingMemoryBound(to: HICON__.self)
         }
         return LoadIconW(nil, UnsafePointer<WCHAR>(bitPattern: 32512))  // IDI_APPLICATION
@@ -400,7 +443,15 @@ enum Tray {
         add("설정…", .settings)
         if Diagnostics.enabled { add("진단 기록 열기", .openLog) }
         separator()
-        if !Package.isPackaged { add("새 버전 확인…", .releases) }  // the Store updates it
+        if Updater.isSupported {  // the Store updates its own package
+            if Updater.isInstalling {
+                add("업데이트 설치 중…", nil, disabled: true)
+            } else if let release = Updater.available {
+                add("SpaType \(release.version) 설치…", .installUpdate)
+            } else {
+                add(Updater.isChecking ? "새 버전 확인 중…" : "새 버전 확인…", .checkUpdate, disabled: Updater.isChecking)
+            }
+        }
         add("문제 알리기…", .report)
         separator()
         add("종료", .quit)
@@ -420,7 +471,8 @@ enum Tray {
             SettingsWindow.refresh()
         case .settings: SettingsWindow.show()
         case .openLog: open(Diagnostics.file.path)
-        case .releases: open("https://github.com/henrynoowah/SpaType/releases")
+        case .checkUpdate: Updater.check(userInitiated: true)
+        case .installUpdate: Updater.promptInstall()
         case .report: open("https://github.com/henrynoowah/SpaType/issues/new")
         case .quit:
             remove(controller.window)

@@ -405,4 +405,15 @@ final class EngineTests: XCTestCase {
         let longer = try XCTUnwrap(feed("gksrmffh rkqwkrl dk ", current: en, alternatives: [en, ko]))
         XCTAssertTrue(AutoConvert.normal.shouldConvert(longer))
     }
+    func testReleaseVersionOrder() {
+        XCTAssertTrue(ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.3"))
+        XCTAssertTrue(ReleaseVersion.isNewer("0.1.0", than: "0.1.0-beta.9"))
+        XCTAssertTrue(ReleaseVersion.isNewer("windows-v0.1.0-beta.4", than: "0.1.0-beta.3"))
+        XCTAssertTrue(ReleaseVersion.isNewer("0.2.0-beta.1", than: "0.1.9"))
+        XCTAssertTrue(ReleaseVersion.isNewer("v0.1.21", than: "0.1.20"))
+        XCTAssertFalse(ReleaseVersion.isNewer("0.1.0-beta.3", than: "0.1.0-beta.3"))
+        XCTAssertFalse(ReleaseVersion.isNewer("0.1.0-beta.3", than: "0.1.0"))
+        XCTAssertFalse(ReleaseVersion.isNewer("0.1.0-alpha.9", than: "0.1.0-beta.1"))
+        XCTAssertTrue(ReleaseVersion.isNewer("0.1.0-beta.1.1", than: "0.1.0-beta.1"))
+    }
 }
