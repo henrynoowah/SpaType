@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.7"
+let version = "0.1.0-beta.8"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -57,19 +57,24 @@ final class Controller {
     enum Message {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
         static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5, update = UINT(WM_APP) + 6
-        static let typed = UINT(WM_APP) + 7
+        static let typed = UINT(WM_APP) + 7, typist = UINT(WM_APP) + 8
     }
     enum Timer {
         static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3, updateCheck: UINT_PTR = 4
-        static let verify: UINT_PTR = 5, finishSwitch: UINT_PTR = 6
+        static let verify: UINT_PTR = 5, caretTimeout: UINT_PTR = 6, correctionWatchdog: UINT_PTR = 7
     }
 
-    /// A 영→한 fix whose text is in but whose switch to 한 waits for the app to take the keys first.
-    private var switching: (tail: [KeyStroke], deleted: Int)?
-    /// Keys typed while `switching`: held back, then typed through the IME once it's in 한.
+    /// Typist jobs queued and not done yet, with what to log when each is. While any is, typed keys are held.
+    private var correctionNotes: [String?] = []
+    private var correcting: Bool { !correctionNotes.isEmpty }
+    /// Keys typed during a correction: held back, then typed (and judged) once it's in, as on the Mac.
     private var heldKeys: [(vk: UInt32, shift: Bool)] = []
     private var heldKeyUps: Set<UInt32> = []
     private var lastBeforeKind = ""
+    /// Before-caret checks in a row that agreed with the IME: after 3 the app is trusted (until focus or 한/영
+    /// changes), so UI Automation isn't asked about every letter while a syllable is being composed.
+    private var verifyAgreements = 0
+    private var caretLate = false
 
     init() {
         let className = wideForever("SpaTypeMain")
@@ -95,6 +100,7 @@ final class Controller {
         SetWinEventHook(DWORD(0x8005), DWORD(0x8005), nil, focusHook, 0, 0, 0)  // EVENT_OBJECT_FOCUS
         Tray.add(window)
         Caret.start(notifying: window, with: Message.caret, characterMessage: Message.typed)
+        Typist.start(notifying: window, with: Message.typist)
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
         if Updater.justUpdated {
@@ -112,9 +118,8 @@ final class Controller {
     func keyboard(down: Bool, vk: UInt32, ours: Bool) -> Bool {
         if ours { return false }  // our own SendInput; other injected keys (remapped 한/영) go on like typed ones
         if !down, heldKeyUps.remove(vk) != nil { return true }
-        if down, switching != nil, !(isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)),
-           Key.stroke(vk: vk, shift: false) != nil {
-            // Typed right after a 영→한 fix, before the switch to 한: held, then typed in 한.
+        if down, correcting, !Key.modifiers.contains(vk), !(isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)) {
+            // Typed while a correction is still going in: held, then typed after it (in the mode it leaves).
             heldKeys.append((vk, isDown(0x10)))
             heldKeyUps.insert(vk)
             return true
@@ -159,6 +164,7 @@ final class Controller {
         if vk == UInt32(Key.hangul) {
             staleActual = nil  // switched by hand: trust the IME's reading again
             staleHits = 0
+            verifyAgreements = 0
         }
         if vk == UInt32(Key.back) {
             engine.backspace()
@@ -189,7 +195,7 @@ final class Controller {
         lineSource = current
         lineStrokes.append(stroke)
         judge(engine.type(stroke, current: current, alternatives: sources))
-        if staleActual == nil, let typed = stroke.ascii, typed.isLetter {
+        if staleActual == nil, verifyAgreements < 3, !correcting, let typed = stroke.ascii, typed.isLetter {
             // Once the app has drawn the key, check it landed as the IME said it would.
             verifyTyped = typed
             verifyReported = current
@@ -228,8 +234,10 @@ final class Controller {
               let actual = Self.contradiction(reported: reported, typed: typed, before: before, english: english, korean: korean)
         else {
             staleHits = 0
+            verifyAgreements += 1  // also when nothing can be read: asking again won't help
             return
         }
+        verifyAgreements = 0
         staleHits += 1
         guard staleHits >= 2 else { return }
         Diagnostics.log("typing \(actual.displayName) while the IME reports \(reported.displayName) in \(Focus.exeName())")
@@ -280,11 +288,15 @@ final class Controller {
             return
         }
         KillTimer(window, id)
-        if id == Timer.finishSwitch {
-            finishSwitch()
+        if id == Timer.correctionWatchdog {
+            correctionStuck()
             return
         }
         guard enabled else { return }
+        if id == Timer.caretTimeout {
+            caretTimedOut()
+            return
+        }
         if id == Timer.verify {
             verifyGeneration &+= 1
             Caret.requestCharacterBeforeCaret(verifyGeneration)
@@ -315,6 +327,7 @@ final class Controller {
         if panel.isVisible { panel.show(text, near: panel.anchor) }  // new text now, moved when the caret is in
         caretGeneration &+= 1
         Caret.request(caretGeneration)
+        SetTimer(window, Timer.caretTimeout, 150, nil)  // the caret thread may be stuck in a slow app
         if !typingPaused, Prefs.spellFix, judge.isAvailable {
             SetTimer(window, Timer.typoFix, UINT(Prefs.typoFixDelay), nil)
         }
@@ -323,11 +336,31 @@ final class Controller {
     /// The caret lookup for `generation` is done.
     func caretFound(_ generation: WPARAM) {
         guard enabled, generation == caretGeneration, let text = pendingText else { return }
+        KillTimer(window, Timer.caretTimeout)
+        if let caret = Caret.result {
+            panel.show(text, near: caret)  // also moves a panel the timeout put up
+        } else if !panel.isVisible {
+            panel.show(text, near: mouse())  // no caret anywhere (some games, old toolkits): near the mouse
+        }
+    }
+
+    /// No answer from the caret thread in time (UI Automation calls into an app busy composing can take long):
+    /// show the panel anyway, where we can tell without asking the app. A late answer still moves it.
+    private func caretTimedOut() {
+        guard let text = pendingText, !panel.isVisible || panel.anchor.bottom <= panel.anchor.top else {
+            return  // already up with the new text, at the last caret
+        }
+        if !caretLate {
+            caretLate = true
+            Diagnostics.log("caret late (>150ms) in \(Focus.exeName())")
+        }
+        panel.show(text, near: Caret.quickLocate() ?? mouse())
+    }
+
+    private func mouse() -> RECT {
         var cursor = POINT()
         GetCursorPos(&cursor)
-        // No caret anywhere (some games, old toolkits): near the mouse, as before.
-        let mouse = RECT(left: cursor.x, top: cursor.y, right: cursor.x + 1, bottom: cursor.y + 16)
-        panel.show(text, near: Caret.result ?? mouse)
+        return RECT(left: cursor.x, top: cursor.y, right: cursor.x + 1, bottom: cursor.y + 16)
     }
 
     private func hidePanel() {
@@ -335,6 +368,7 @@ final class Controller {
         pendingText = nil
         caretGeneration &+= 1  // a lookup still running is no longer wanted
         KillTimer(window, Timer.typoFix)
+        KillTimer(window, Timer.caretTimeout)
     }
 
     // MARK: Accept
@@ -361,54 +395,81 @@ final class Controller {
         apply(suggestion, then: returnKey)
     }
 
-    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode.
-    ///
-    /// From 한: switch to 영 first (through the IME, or the 한/영 key as a fallback; leaving 한 also commits the
-    /// syllable being composed, where Backspace would only remove one jamo), then delete and replay the keys.
-    /// From 영: delete and type the text while still in 영, and switch to 한 only once the app has taken them
-    /// (`finishSwitch`). Switched first, the Microsoft Korean IME swallowed the Backspaces in every app, so the
-    /// fix was added after the gibberish instead of replacing it. Setting the mode is a sent message, handled
-    /// before queued input, hence the timer rather than just ordering.
+    /// Delete what's on screen, put the intended text in, and leave the IME in the intended mode, typed by the
+    /// `Typist` a key at a time (Windows 11's Notepad drops keys sent in one burst). Keys typed meanwhile are held.
     private func apply(_ suggestion: Suggestion, then trailing: [INPUT] = []) {
-        let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
         current = nil
         lineStrokes = []
-        if suggestion.typesText {
-            if switching != nil { finishSwitch() }
-            // Unicode lands as-is whatever the mode. A syllable still being composed (accepted mid-word) is
-            // typed through the IME after the switch, so the next key can join it.
-            send(deletes + typing(suggestion.replacement) + trailing)
-            switching = (suggestion.tailReplay, suggestion.deleteCount)
-            SetTimer(window, Timer.finishSwitch, 100, nil)
-            return
-        }
         // Where the IME misreports its mode, setting it through the IME isn't trusted either: press 한/영.
-        let viaIME = staleActual == nil && Focus.setHangulMode(false)
-        send((viaIME ? [] : press(Key.hangul)) + deletes + presses(suggestion.replay) + trailing)
-        if staleActual != nil { staleActual = english }  // 한/영 was pressed: now in 영
-        Diagnostics.log("applied 한→영 via \(viaIME ? "ime" : "key"), \(suggestion.deleteCount) deleted, in \(Focus.exeName())")
+        let useKey = staleActual != nil
+        if useKey { staleActual = suggestion.typesText ? korean : english }  // where 한/영 leaves it
+        let direction = suggestion.typesText ? "영→한" : "한→영"
+        startCorrection(Self.steps(for: suggestion, trailing: trailing, useKey: useKey),
+                        note: "applied \(direction), \(suggestion.deleteCount) deleted (paced \(Typist.keyGap)ms)")
     }
 
-    /// The second half of a 영→한 fix: switch to 한, finish the syllable being composed, and type what was
-    /// held back meanwhile (then let the engine see those keys too).
-    private func finishSwitch() {
-        guard let pending = switching else { return }
-        switching = nil
-        KillTimer(window, Timer.finishSwitch)
-        let viaIME = staleActual == nil && Focus.setHangulMode(true)
+    /// What a correction sends, in order.
+    ///
+    /// From 영: delete and type the text (Unicode lands as-is) while still in 영, then switch to 한 and type the
+    /// syllable still being composed through the IME, so the next key can join it. Switched first, the Microsoft
+    /// Korean IME swallowed the Backspaces.
+    /// From 한: switch to 영 first (leaving 한 also commits the syllable being composed, where Backspace would only
+    /// remove one jamo), then delete and replay the keys.
+    static func steps(for suggestion: Suggestion, trailing: [INPUT], useKey: Bool) -> [Typist.Step] {
+        let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
+        var steps: [Typist.Step]
+        if suggestion.typesText {
+            steps = [.keys(deletes, gap: Typist.keyGap), .pause(Typist.phasePause),
+                     .keys(typing(suggestion.replacement), gap: Typist.keyGap), .pause(Typist.phasePause),
+                     .hangul(true, useKey: useKey)]
+            if !suggestion.tailReplay.isEmpty {
+                steps += [.pause(Typist.phasePause), .keys(presses(suggestion.tailReplay), gap: Typist.keyGap)]
+            }
+        } else {
+            steps = [.hangul(false, useKey: useKey), .pause(Typist.phasePause),
+                     .keys(deletes + presses(suggestion.replay), gap: Typist.keyGap)]
+        }
+        if !trailing.isEmpty { steps.append(.keys(trailing, gap: Typist.keyGap)) }
+        return steps
+    }
+
+    private func startCorrection(_ steps: [Typist.Step], note: String?) {
+        correctionNotes.append(note)
+        Typist.run(steps)
+        SetTimer(window, Timer.correctionWatchdog, 5000, nil)
+    }
+
+    /// A Typist job is in. Once the last one is, type the keys held meanwhile (and let the engine see them);
+    /// keys held while those go in are typed after them in turn.
+    func typistDone() {
+        guard correcting else { return }
+        let note = correctionNotes.removeFirst()
+        let result = Typist.lastResult
+        if let note {
+            let via = result.viaKey.map { $0 ? ", via key" : ", via ime" } ?? ""
+            Diagnostics.log("\(note)\(via), \(heldKeys.count) keys held, \(result.milliseconds)ms, in \(Focus.exeName())")
+        }
+        guard !correcting else { return }
+        KillTimer(window, Timer.correctionWatchdog)
+        guard !heldKeys.isEmpty else { return }
         let held = heldKeys
         heldKeys = []
-        let strokes = held.compactMap { Key.stroke(vk: $0.vk, shift: $0.shift) }
-        send((viaIME ? [] : press(Key.hangul)) + presses(pending.tail) + presses(strokes))
-        if staleActual != nil { staleActual = korean }  // 한/영 was pressed: now in 한
-        Diagnostics.log("applied 영→한, \(pending.deleted) deleted first, then 한 via \(viaIME ? "ime" : "key"), \(held.count) keys held, in \(Focus.exeName())")
+        startCorrection([.keys(held.flatMap { press(UInt16($0.vk), shift: $0.shift) }, gap: Typist.keyGap)], note: nil)
         for key in held where enabled { handleKey(vk: key.vk, flags: key.shift ? 1 : 0) }
+    }
+
+    /// Never keep the keyboard held: a job that didn't report back in 5s is given up on.
+    private func correctionStuck() {
+        guard correcting else { return }
+        Diagnostics.log("correction didn't finish in 5s, \(heldKeys.count) keys held, in \(Focus.exeName())")
+        correctionNotes = []
+        send(heldKeys.flatMap { press(UInt16($0.vk), shift: $0.shift) })
+        heldKeys = []
     }
 
     // MARK: Resets
 
     func resetAll() {
-        if switching != nil { finishSwitch() }  // never lose the switch or the held keys
         engine.reset()
         hidePanel()
         pausedSuggestion = nil
@@ -425,6 +486,8 @@ final class Controller {
     func focusChanged() {
         resetAll()
         staleActual = nil
+        verifyAgreements = 0
+        caretLate = false
         let exe = Focus.exeName()
         excludedApp = excludedApps.contains(exe)
         if !excludedApp { Caret.prepare() }
@@ -465,6 +528,7 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
     case Controller.Message.caret: controller.caretFound(wParam)
     case Controller.Message.update: Updater.handle(wParam)
     case Controller.Message.typed: controller.verified(wParam)
+    case Controller.Message.typist: controller.typistDone()
     case Controller.Message.tray:
         switch UINT(lParam & 0xFFFF) {
         case 0x202: SettingsWindow.show()  // left button up: the window, as most tray apps do
