@@ -55,21 +55,26 @@ enum Caret {
             _ = PeekMessageW(&message, nil, 0, 0, UINT(0))  // PM_NOREMOVE: creates the queue before anyone posts
             ready.signal()
             while GetMessageW(&message, nil, 0, 0) {
-                switch message.message {
-                case Request.locate:
-                    // Keys arrive faster than lookups: answer only the newest request.
-                    var generation = message.wParam
-                    while PeekMessageW(&message, nil, Request.locate, Request.locate, UINT(1)) {  // PM_REMOVE
-                        generation = message.wParam
+                // Keys arrive faster than lookups, and one into an app busy composing a syllable can take long:
+                // take everything queued, answer only the newest of each, and the caret first (the panel waits on it).
+                var locate: WPARAM?, character: WPARAM?, warm = false
+                repeat {
+                    switch message.message {
+                    case Request.locate: locate = message.wParam
+                    case Request.characterBefore: character = message.wParam
+                    case Request.warmUp: warm = true
+                    default: break
                     }
+                } while PeekMessageW(&message, nil, 0, 0, UINT(1))  // PM_REMOVE
+                if let generation = locate {
                     let rect = Caret.locate()
                     Caret.lock.lock()
                     Caret.found = rect
                     Caret.lock.unlock()
                     PostMessageW(Caret.notify, Caret.notifyMessage, generation, 0)
-                case Request.warmUp: Caret.warmUp()
-                case Request.characterBefore:
-                    let generation = message.wParam
+                }
+                if warm { Caret.warmUp() }
+                if let generation = character {
                     let element = UIA.focusedElement()
                     let character = element.flatMap { UIA.characterBeforeCaret(of: $0) }
                     if let element { VTable.release(element) }
@@ -77,7 +82,6 @@ enum Caret {
                     Caret.foundCharacter = character
                     Caret.lock.unlock()
                     PostMessageW(Caret.notify, Caret.characterMessage, generation, 0)
-                default: break
                 }
             }
         }
@@ -99,6 +103,13 @@ enum Caret {
     /// accessibility tree only when asked, like `AXManualAccessibility` on the Mac) have it ready by the first word.
     static func prepare() {
         PostThreadMessageW(threadID, Request.warmUp, 0, 0)
+    }
+
+    /// The Win32 caret only: answered by the window manager, never by the app, so the main thread can ask it
+    /// when the worker is slow.
+    static func quickLocate() -> RECT? {
+        guard let rect = win32Caret(Focus.threadInfo()), isPlausible(rect, in: foregroundFrame()) else { return nil }
+        return rect
     }
 
     // MARK: Lookup (worker thread)

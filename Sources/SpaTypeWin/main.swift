@@ -59,6 +59,17 @@ func selfTest(writingTo path: String) -> Int32 {
     check("agreeing readings are left alone",
           Controller.contradiction(reported: en, typed: "h", before: "h", english: en, korean: ko) == nil
           && Controller.contradiction(reported: ko, typed: "h", before: "소", english: en, korean: ko) == nil)
+    if let toKorean {
+        let order = Controller.steps(for: toKorean, trailing: [], useKey: false).map(\.summary)
+        check("영→한: delete, type, then 한", order == ["keys \(toKorean.deleteCount)", "pause", "keys \(toKorean.replacement.utf16.count)", "pause", "한"],
+              order.joined(separator: ", "))
+    }
+    if let toEnglish {
+        let order = Controller.steps(for: toEnglish, trailing: press(UInt16(Key.enter)), useKey: true).map(\.summary)
+        check("한→영: 영 first, then delete and replay, Enter last",
+              order == ["영", "pause", "keys \(toEnglish.deleteCount + toEnglish.replay.count)", "keys 1"], order.joined(separator: ", "))
+    }
+    check("Shift+G is one key for the typist", Typist.groups(press(0x47, shift: true) + press(0x48)).map(\.count) == [4, 2])
     check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.1.0", than: version))
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
