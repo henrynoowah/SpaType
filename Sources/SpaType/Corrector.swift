@@ -29,6 +29,12 @@ final class Corrector {
             // Let the key that triggered this (the space, for an auto-conversion) reach the app first.
             usleep(30_000)
 
+            // Typed through an input method (한), the last syllable may still be composing: there, Backspace
+            // takes one jamo at a time (노 → ㄴ), so the deletes came up short and left the first character
+            // ("소this is english"). Switching away first commits it, so each Backspace is one character.
+            let switchFirst = !suggestion.typesText && suggestion.from.kind != .layout
+            if switchFirst { self.switchInputSource(to: suggestion.target, catalog: catalog) }
+
             for _ in 0..<suggestion.deleteCount {
                 Self.press(CGKeyCode(USLayout.delete), shift: false, source: source)
                 usleep(1_500)
@@ -58,7 +64,7 @@ final class Corrector {
             } else {
                 // Japanese needs its IME for kana/kanji conversion, and when the current source is an
                 // input method the typed text could be captured by it: switch first, then replay keys.
-                self.switchInputSource(to: suggestion.target, catalog: catalog)
+                if !switchFirst { self.switchInputSource(to: suggestion.target, catalog: catalog) }
                 for stroke in suggestion.replay {
                     Self.press(CGKeyCode(stroke.keyCode), shift: stroke.shift, source: source)
                     usleep(4_000)
