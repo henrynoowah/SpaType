@@ -51,6 +51,20 @@ func selfTest(writingTo path: String) -> Int32 {
     check("Shift+Space replays without Shift (전자/반자 shortcut)", presses(space).count == 2)
     let typo = feed("this is englush ", current: controller.korean)
     check("한 'this is englush' (typo last) is still caught", typo?.preview == "this is englush", typo?.preview ?? "nil")
+    let plain = feed("this is english ", current: controller.korean)
+    check("한 'this is english' is caught", plain?.preview == "this is english",
+          "\(plain?.preview ?? "nil") | " + ["this", "is", "english"].map { "\($0) \(judge.plausibility(of: $0, language: "en"))" }.joined(separator: ", "))
+    do {
+        let engine = Engine(layoutRenderer: USRenderer(), judge: judge)
+        var trace: [String] = []
+        for stroke in KeyStroke.from(ascii: "this is english") {
+            let s = engine.type(stroke, current: controller.korean, alternatives: controller.sources)
+            if stroke.isSpace { trace.append("space→\(s?.preview ?? "nil")") }
+        }
+        let paused = engine.pauseSuggestion(current: controller.korean, alternatives: controller.sources)
+        check("…and when typing stops after 'english'", paused?.preview == "this is english",
+              (trace + ["pause→\(paused?.preview ?? "nil")"]).joined(separator: " "))
+    }
     let (en, ko) = (controller.english, controller.korean)
     check("Hangul before the caret while 영 is reported → 한",
           Controller.contradiction(reported: en, typed: "h", before: "소", english: en, korean: ko) == ko)

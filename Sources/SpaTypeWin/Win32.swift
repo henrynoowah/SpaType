@@ -30,6 +30,9 @@ enum Key {
     /// on many Korean keyboards it is the 한/영 key.
     static let modifiers: Set<UInt32> = [0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4]
 
+    /// VK_PROCESSKEY, VK_PACKET, and 0xFF (no key): never typed by the user, so they neither type nor end a word.
+    static let ignored: Set<UInt32> = [0xE5, 0xE7, 0xFF]
+
     /// Virtual key → the character it types on a US layout. The low-level hook sees physical keys before the IME,
     /// so this holds in 한 mode too, and maps straight onto SpaTypeCore's `KeyStroke`.
     static let characters: [UInt32: Character] = {
