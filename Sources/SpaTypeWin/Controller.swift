@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.9"
+let version = "0.1.0-beta.10"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -22,7 +22,9 @@ final class Controller {
     let panel = Panel()
     private(set) var window: HWND?
 
-    var enabled = true
+    var enabled = true {
+        didSet { Tray.refreshIcon() }  // faded while off, like the Mac's menu bar icon
+    }
     /// The mode keys are going through, read from the IME at the start of each word.
     private var current: SourceDescriptor?
     private var pausedSuggestion: Suggestion?
@@ -568,6 +570,11 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
         }
     case UINT(WM_TIMER): controller.timerFired(UINT_PTR(wParam))
     case UINT(WM_COMMAND): Tray.command(Int(wParam & 0xFFFF))
+    case UINT(0x1A), UINT(0x7E), UINT(0x2E0):  // WM_SETTINGCHANGE, WM_DISPLAYCHANGE, WM_DPICHANGED
+        Tray.refreshIcon()  // light/dark taskbar, or a new scale
+        return DefWindowProcW(window, message, wParam, lParam)
+    case Tray.taskbarCreated where Tray.taskbarCreated != 0:
+        Tray.add(window)  // Explorer restarted
     default: return DefWindowProcW(window, message, wParam, lParam)
     }
     return 0
@@ -606,7 +613,17 @@ enum Tray {
         data.hIcon = icon()
         fill(&data.szTip, "SpaType \(version)")
         Shell_NotifyIconW(DWORD(0), &data)  // NIM_ADD
-        // ponytail: not re-added if Explorer restarts (TaskbarCreated); restart SpaType in that case.
+    }
+
+    /// Sent to every top-level window when Explorer (re)creates the taskbar: the icon has to be added again.
+    static let taskbarCreated = RegisterWindowMessageW(wide("TaskbarCreated"))
+
+    /// Redraws the icon for the current state: on/off, update waiting, taskbar theme and size.
+    static func refreshIcon() {
+        var data = iconData(controller.window)
+        data.uFlags = UINT(0x2)  // NIF_ICON
+        data.hIcon = icon()
+        Shell_NotifyIconW(DWORD(1), &data)  // NIM_MODIFY
     }
 
     static func remove(_ window: HWND?) {
@@ -638,8 +655,16 @@ enum Tray {
         action?()
     }
 
-    /// SpaType.ico next to the exe, else the generic app icon.
+    private static var drawn: HICON?
+
+    /// Drawn like the Mac's menu bar icon; else SpaType.ico next to the exe, else the generic app icon.
     static func icon() -> HICON? {
+        if let made = TrayIcon.make(size: TrayIcon.traySize, light: TrayIcon.lightTaskbar,
+                                    badge: Updater.available != nil, dimmed: !controller.enabled) {
+            if let drawn { DestroyIcon(drawn) }  // the shell keeps its own copy
+            drawn = made
+            return made
+        }
         let size = GetSystemMetrics(49)  // SM_CXSMICON
         if let handle = LoadImageW(nil, wide(App.folder + "\\SpaType.ico"), UINT(1), size, size, UINT(0x10)) {  // IMAGE_ICON, LR_LOADFROMFILE
             return handle.assumingMemoryBound(to: HICON__.self)
