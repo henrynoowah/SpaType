@@ -82,12 +82,23 @@ enum Updater {
         guard fetch(url, to: file.path), let data = try? Data(contentsOf: file),
               let releases = try? JSONDecoder().decode([Payload].self, from: data)
         else { return (nil, "GitHub에 연결하지 못했어요.") }
-        guard let latest = releases.first(where: { !$0.draft && $0.tag_name.hasPrefix("windows-v") }),
-              let zip = latest.assets.first(where: { $0.name.hasPrefix("SpaType-Windows") && $0.name.hasSuffix(".zip") })
-        else { return (nil, nil) }
-        let latestVersion = String(latest.tag_name.dropFirst("windows-v".count))
-        guard ReleaseVersion.isNewer(latestVersion, than: version) else { return (nil, nil) }
-        return (Release(version: latestVersion, zipURL: zip.browser_download_url, size: zip.size ?? 0, pageURL: latest.html_url), nil)
+        // The newest by version, not the first listed: GitHub's list isn't in release order (beta.9 came before beta.10).
+        let candidates: [Release] = releases.compactMap { release in
+            guard !release.draft, release.tag_name.hasPrefix("windows-v"),
+                  let zip = release.assets.first(where: { $0.name.hasPrefix("SpaType-Windows") && $0.name.hasSuffix(".zip") })
+            else { return nil }
+            return Release(version: String(release.tag_name.dropFirst("windows-v".count)), zipURL: zip.browser_download_url,
+                           size: zip.size ?? 0, pageURL: release.html_url)
+        }
+        guard let latest = newest(candidates), ReleaseVersion.isNewer(latest.version, than: version) else { return (nil, nil) }
+        return (latest, nil)
+    }
+
+    /// The release with the highest version.
+    static func newest(_ releases: [Release]) -> Release? {
+        releases.reduce(nil) { best, release in
+            best.map { ReleaseVersion.isNewer(release.version, than: $0.version) ? release : $0 } ?? release
+        }
     }
 
     // MARK: Installing

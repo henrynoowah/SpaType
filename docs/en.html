@@ -234,9 +234,27 @@ if (onWindows) {
   winBtn.firstChild.textContent = "Download for Windows ";
   document.querySelector(".lede").textContent = "SpaType for Windows (beta) is a tray app that notices text typed in the wrong 한/영 mode of the Korean IME, and retypes it in the language you meant.";
 }
-// ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
+// Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip.
+// By version, not list order: GitHub listed beta.9 before beta.10.
+function newerVersion(a, b) {  // > 0 when a is newer (semver, prereleases before the release)
+  const [ca, pa] = a.split("-"), [cb, pb] = b.split("-");
+  const na = ca.split(".").map(Number), nb = cb.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] || 0) !== (nb[i] || 0)) return (na[i] || 0) - (nb[i] || 0);
+  if (!pa || !pb) return (pa ? -1 : 0) - (pb ? -1 : 0);
+  const xa = pa.split("."), xb = pb.split(".");
+  for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+    if (xa[i] === undefined) return -1;
+    if (xb[i] === undefined) return 1;
+    const da = /^\d+$/.test(xa[i]), db = /^\d+$/.test(xb[i]);
+    if (da && db && Number(xa[i]) !== Number(xb[i])) return Number(xa[i]) - Number(xb[i]);
+    if (!(da && db) && xa[i] !== xb[i]) return da ? -1 : db ? 1 : xa[i] < xb[i] ? -1 : 1;
+  }
+  return 0;
+}
 fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
-  const rel = list.find(r => r.tag_name.startsWith("windows-v"));
+  const rel = list
+    .filter(r => !r.draft && r.tag_name.startsWith("windows-v") && r.assets.some(a => a.name.endsWith(".zip")))
+    .reduce((best, r) => !best || newerVersion(r.tag_name.slice(9), best.tag_name.slice(9)) > 0 ? r : best, null);
   const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
   if (!zip) return;
   document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);
