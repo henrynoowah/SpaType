@@ -184,6 +184,7 @@ enum Updater {
             isInstalling = false
             available = nil
             Tray.setTip("SpaType \(version)")
+            Tray.refreshIcon()
             let text = "새 버전은 설치했지만 다시 실행하지 못했어요 (오류 \(code)).\nSpaType을 종료한 뒤 SpaTypeWin.exe를 다시 실행해 주세요."
             MessageBoxW(nil, wide(text), wide("SpaType 업데이트"), UINT(0x30 | 0x1_0000))  // MB_ICONWARNING, MB_SETFOREGROUND
             SettingsWindow.refresh()
@@ -219,6 +220,7 @@ enum Updater {
             userAsked = false
             available = release
             Tray.setTip(release.map { "SpaType \(version) · \($0.version) 업데이트 있음" } ?? "SpaType \(version)")
+            Tray.refreshIcon()  // the dot, as on the Mac
             if let release {
                 Diagnostics.log("update \(release.version) available")
                 if asked {

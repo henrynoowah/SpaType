@@ -84,6 +84,29 @@ func selfTest(writingTo path: String) -> Int32 {
               order == ["영", "pause", "keys \(toEnglish.deleteCount + toEnglish.replay.count)", "keys 1"], order.joined(separator: ", "))
     }
     check("Shift+G is one key for the typist", Typist.groups(press(0x47, shift: true) + press(0x48)).map(\.count) == [4, 2])
+    for size in [16, 20, 24, 32] {
+        let made = TrayIcon.make(size: size, light: false, badge: size == 24, dimmed: false)
+        check("tray icon draws at \(size) px", made != nil)
+        if let made { DestroyIcon(made) }
+    }
+    if let plain = TrayIcon.coverage(size: 32, badge: false), let badged = TrayIcon.coverage(size: 32, badge: true) {
+        func at(_ c: [UInt8], _ x: Int, _ y: Int) -> UInt8 { c[y * 32 + x] }
+        let keyPixels = plain.key.filter { $0 > 200 }.count
+        check("tray icon: clear corners, solid key, letters cut out",
+              at(plain.key, 0, 0) == 0 && at(plain.key, 16, 16) > 200 && keyPixels > 300 && keyPixels < 32 * 32 * 9 / 10,
+              "\(keyPixels) solid px")
+        check("tray icon: the update dot sits top-right, clear of the key",
+              at(badged.dot, 26, 6) > 200 && at(badged.key, 26, 6) == 0 && badged.dot.filter { $0 > 0 }.count < 120)
+        // A picture for the CI log: # key, o dot.
+        for (name, c) in [("plain", plain), ("update", badged)] {
+            lines.append("  \(name):")
+            for y in 0..<32 {
+                lines.append("    " + String((0..<32).map { x in at(c.dot, x, y) > 127 ? "o" : at(c.key, x, y) > 127 ? "#" : at(c.key, x, y) > 40 ? "+" : "." }))
+            }
+        }
+    } else {
+        check("tray icon coverage", false)
+    }
     check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.1.0", than: version))
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
