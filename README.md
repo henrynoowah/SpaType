@@ -36,17 +36,17 @@ The app is universal: it runs on both Apple silicon and Intel Macs.
 
 When a new version is out, the menu bar menu shows **SpaType <version> 설치…** (install). It downloads the release, checks its signature, swaps it in and relaunches; permissions are kept.
 
-## Windows (beta)
+## Windows
 
 A tray app for the Microsoft Korean IME: it detects text typed in the wrong 한/영 mode and **Tab** fixes it. It shares the engine (`SpaTypeCore`) with the Mac app; the Windows code is in `Sources/SpaTypeWin/`.
 
-1. Download `SpaType-Windows-<version>.zip` from the [Windows pre-releases](https://github.com/henrynoowah/SpaType/releases?q=windows&expanded=true), unzip it anywhere and run `SpaTypeWin.exe` (keep the DLLs next to it). It isn't signed: on SmartScreen click **More info → Run anyway**. On Windows 11 PCs with **Smart App Control** on, it's blocked outright (there are no per-app exceptions); a signed build is on the way.
+1. Download `SpaType-Windows-<version>.zip` from the [Windows releases](https://github.com/henrynoowah/SpaType/releases?q=windows&expanded=true), unzip it anywhere and run `SpaTypeWin.exe` (keep the DLLs next to it). It isn't signed: on SmartScreen click **More info → Run anyway**. On Windows 11 PCs with **Smart App Control** on, it's blocked outright (there are no per-app exceptions); a signed build is on the way.
 2. Click the tray icon for **Settings**: auto-convert (off / gentle / normal / eager), Enter to fix, English typo fixing with the Windows spell checker and its delay, on/off, start at sign-in, and an opt-in diagnostic log (never records what you type). Right-click for the menu: on/off, settings, update, bug reports, quit.
 3. Updates (zip build, from 0.1.0-beta.4): it checks GitHub at launch and daily, shows a notification when a new version is out, and one click downloads it, swaps the files in place (the old ones kept as `*.old` until the restart) and restarts. The Store build is updated by the Store.
 
-The beta does 한↔영 detection, Tab / Enter, auto-convert and English typo fixing (no AI, selection fixing or other languages). The panel follows the caret through the Win32 caret, MSAA (Chrome, Edge, Electron) or UI Automation (WinUI, Office), looked up off the keyboard-hook thread; failing those it sits under the focused field, then near the mouse. Windows running as administrator are out of reach.
+It does 한↔영 detection, Tab / Enter, auto-convert and English typo fixing (no AI, selection fixing or other languages). The panel follows the caret through the Win32 caret, MSAA (Chrome, Edge, Electron) or UI Automation (WinUI, Office), looked up off the keyboard-hook thread; failing those it sits under the focused field, then near the mouse. Windows running as administrator are out of reach.
 
-Windows builds are signed under the [code signing policy](CODE_SIGNING_POLICY.md) (free code signing by SignPath.io, certificate by SignPath Foundation; application in progress). Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. Merging a new `version` in `Sources/SpaTypeWin/Controller.swift` into main publishes it as a GitHub **pre-release** (`windows-v<version>`); it must stay one, since the Mac updater installs the first zip of the latest release.
+Windows builds are signed under the [code signing policy](CODE_SIGNING_POLICY.md) (free code signing by SignPath.io, certificate by SignPath Foundation; application in progress). Builds and a self-test (Windows spell checker + engine) run in `.github/workflows/windows.yml`. Merging a new `version` in `Sources/SpaTypeWin/Controller.swift` into main publishes it as a GitHub release (`windows-v<version>`) that is never marked latest (`--latest=false`), since the Mac updater installs the first zip of the latest release. The Windows updater picks the highest `windows-v*` version, whatever order GitHub lists them in.
 
 ## Requirements
 

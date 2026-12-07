@@ -1,4 +1,4 @@
-// SpaType for Windows (beta): tray app. Notices text typed in the wrong 한/영 mode, shows the fix under the caret,
+// SpaType for Windows: tray app. Notices text typed in the wrong 한/영 mode, shows the fix under the caret,
 // and Tab (or Enter, or 자동 변환) applies it. Settings live in a window of their own (Settings.swift).
 // Shares SpaTypeCore (the engine) with the Mac app.
 //
@@ -110,7 +110,7 @@ func selfTest(writingTo path: String) -> Int32 {
     let listed = ["0.1.0-beta.9", "0.1.0-beta.10", "0.1.0-beta.8"].map { Updater.Release(version: $0, zipURL: "", size: 0, pageURL: "") }
     check("update picks the newest version, not the first listed", Updater.newest(listed)?.version == "0.1.0-beta.10",
           Updater.newest(listed)?.version ?? "nil")
-    check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.1.0", than: version))
+    check("update versions order", ReleaseVersion.isNewer("0.1.0-beta.10", than: "0.1.0-beta.9") && ReleaseVersion.isNewer("0.2.1", than: version) && ReleaseVersion.isNewer(version, than: "0.1.0-beta.11"))
 
     try? lines.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
     return failures

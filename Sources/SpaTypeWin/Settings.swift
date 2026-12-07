@@ -217,7 +217,7 @@ enum SettingsWindow {
             row(.update, "업데이트", "", button: "확인")
         }
 
-        let versionText = staticText("SpaType \(version) (베타)", gray: true)
+        let versionText = staticText("SpaType \(version)", gray: true)
         let reset = Control(window: button(.reset, "기본값으로 초기화"), kind: .button, title: "기본값으로 초기화")
         footer = (versionText, reset)
     }

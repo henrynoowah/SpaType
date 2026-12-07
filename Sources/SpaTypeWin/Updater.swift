@@ -61,7 +61,7 @@ enum Updater {
         }.start()
     }
 
-    /// The newest windows-v* release, if newer than this one. Windows releases are pre-releases, so `/latest`
+    /// The newest windows-v* release, if newer than this one. Windows releases are never marked latest, so `/latest`
     /// (which skips them) won't do.
     private static func latestRelease() -> (release: Release?, error: String?) {
         struct Payload: Decodable {
