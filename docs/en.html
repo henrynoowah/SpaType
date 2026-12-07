@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpaType — Fix text typed in the wrong input source with one Tab | macOS & Windows</title>
-<meta name="description" content="Typed Korean with the keyboard still in English (gksrmffh → 한글로)? SpaType notices text typed in the wrong input source and retypes it in the language you meant with one Tab. Free and open source for macOS, with a Windows beta.">
+<meta name="description" content="Typed Korean with the keyboard still in English (gksrmffh → 한글로)? SpaType notices text typed in the wrong input source and retypes it in the language you meant with one Tab. Free and open source for macOS and Windows.">
 <link rel="canonical" href="https://henrynoowah.github.io/SpaType/en.html">
 <link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/">
 <link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html">
@@ -15,7 +15,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="ko_KR">
 <meta property="og:title" content="SpaType — Wrong input source? Just press Tab.">
-<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. Fix text typed in the wrong input source with one Tab. Free for macOS, Windows beta.">
+<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. Fix text typed in the wrong input source with one Tab. Free for macOS and Windows.">
 <meta property="og:image" content="https://henrynoowah.github.io/SpaType/og-en.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -35,9 +35,9 @@
    "@id": "https://henrynoowah.github.io/SpaType/#app",
    "name": "SpaType",
    "url": "https://henrynoowah.github.io/SpaType/en.html",
-   "description": "Typed Korean with the keyboard still in English (gksrmffh → 한글로)? SpaType notices text typed in the wrong input source and retypes it in the language you meant with one Tab. Free and open source for macOS, with a Windows beta.",
+   "description": "Typed Korean with the keyboard still in English (gksrmffh → 한글로)? SpaType notices text typed in the wrong input source and retypes it in the language you meant with one Tab. Free and open source for macOS and Windows.",
    "applicationCategory": "UtilitiesApplication",
-   "operatingSystem": "macOS 13+, Windows 10+ (beta)",
+   "operatingSystem": "macOS 13+, Windows 10+",
    "offers": {
     "@type": "Offer",
     "price": "0",
@@ -113,9 +113,9 @@
       <p class="lede">SpaType is a macOS menu bar app that notices text that only makes sense in another of your input sources, and retypes it in the language you meant.</p>
       <div class="cta">
         <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">Download for macOS</a>
-        <a class="btn ghost" id="windl" href="#windows">Windows <span class="beta">beta</span></a>
+        <a class="btn ghost" id="windl" href="#windows">Windows</a>
       </div>
-      <p class="fine">Free and open source · macOS 13+ · Apple silicon &amp; Intel · Windows 10+ (beta)</p>
+      <p class="fine">Free and open source · macOS 13+ · Apple silicon &amp; Intel · Windows 10+</p>
     </div>
 
     <div class="demo" aria-label="Example: gksrmffh rkqwkrl becomes 한글로 갑자기">
@@ -182,14 +182,14 @@
 
   <section id="windows">
     <div class="wrap">
-      <h2>Windows <span class="beta">beta</span></h2>
-      <p class="sub">Fixes text typed in the wrong 한/영 mode of the Microsoft Korean IME. Few people have tried it yet, so reports help a lot.</p>
+      <h2>Windows</h2>
+      <p class="sub">Fixes text typed in the wrong 한/영 mode of the Microsoft Korean IME. Reports help a lot.</p>
       <ol class="steps">
         <li><p>Download <code>SpaType-Windows-&lt;version&gt;.zip</code> from <a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a> and unzip it anywhere. Keep the files in the folder together.</p></li>
         <li><p>Run <code>SpaTypeWin.exe</code>. It isn't signed, so if SmartScreen stops it, click <b>More info → Run anyway</b>. On Windows 11 PCs with <b>Smart App Control</b> on, it's blocked with no way to run it; a signed build is on the way.</p></li>
         <li><p>When its icon shows up in the taskbar tray, it's running. Click it for the settings window: <b>로그인할 때 실행</b> (start at sign-in), auto-convert, Enter to fix, and typo fixing.</p></li>
       </ol>
-      <p class="fine">The beta does 한↔영 detection, fixing with Tab or Enter, auto-convert and English typo fixing. New versions show a notification and install in place with one click (from 0.1.0-beta.4). No AI, selection fixing or other languages yet. In apps that don't report their caret the panel appears under the text field or near the mouse, and it doesn't work in windows running as administrator.</p>
+      <p class="fine">It does 한↔영 detection, fixing with Tab or Enter, auto-convert and English typo fixing. New versions show a notification and install in place with one click (from 0.1.0-beta.4). No AI, selection fixing or other languages yet. In apps that don't report their caret the panel appears under the text field or near the mouse, and it doesn't work in windows running as administrator.</p>
       <p class="fine">To uninstall, turn off <b>로그인할 때 실행</b> (start at sign-in) in the settings window, choose <b>종료</b> (quit) in the tray menu, and delete the unzipped folder. If you turned on the diagnostic log, also delete <code>%LOCALAPPDATA%\SpaType</code>.</p>
       <p class="fine">Code signing: Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a> (application in progress). <a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">Code signing policy</a> · <a href="privacy.html#en">Privacy policy</a></p>
       <p class="fine">Something off? Open a <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub issue</a>. Turn on <b>진단 기록 남기기</b> (diagnostic log) in the settings window, try again, and attach the file from <b>기록 열기</b> (open log). It never records what you type.</p>
@@ -232,11 +232,29 @@ if (onWindows) {
   macBtn.classList.add("ghost");
   macBtn.before(winBtn);
   winBtn.firstChild.textContent = "Download for Windows ";
-  document.querySelector(".lede").textContent = "SpaType for Windows (beta) is a tray app that notices text typed in the wrong 한/영 mode of the Korean IME, and retypes it in the language you meant.";
+  document.querySelector(".lede").textContent = "SpaType for Windows is a tray app that notices text typed in the wrong 한/영 mode of the Korean IME, and retypes it in the language you meant.";
 }
-// ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
+// Windows releases are never marked "latest", so look through the list for the newest windows-v* zip.
+// By version, not list order: GitHub listed beta.9 before beta.10.
+function newerVersion(a, b) {  // > 0 when a is newer (semver, prereleases before the release)
+  const [ca, pa] = a.split("-"), [cb, pb] = b.split("-");
+  const na = ca.split(".").map(Number), nb = cb.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] || 0) !== (nb[i] || 0)) return (na[i] || 0) - (nb[i] || 0);
+  if (!pa || !pb) return (pa ? -1 : 0) - (pb ? -1 : 0);
+  const xa = pa.split("."), xb = pb.split(".");
+  for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+    if (xa[i] === undefined) return -1;
+    if (xb[i] === undefined) return 1;
+    const da = /^\d+$/.test(xa[i]), db = /^\d+$/.test(xb[i]);
+    if (da && db && Number(xa[i]) !== Number(xb[i])) return Number(xa[i]) - Number(xb[i]);
+    if (!(da && db) && xa[i] !== xb[i]) return da ? -1 : db ? 1 : xa[i] < xb[i] ? -1 : 1;
+  }
+  return 0;
+}
 fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
-  const rel = list.find(r => r.tag_name.startsWith("windows-v"));
+  const rel = list
+    .filter(r => !r.draft && r.tag_name.startsWith("windows-v") && r.assets.some(a => a.name.endsWith(".zip")))
+    .reduce((best, r) => !best || newerVersion(r.tag_name.slice(9), best.tag_name.slice(9)) > 0 ? r : best, null);
   const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
   if (!zip) return;
   document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);

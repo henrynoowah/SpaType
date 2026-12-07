@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpaType — 한영 전환 실수, Tab 한 번으로 바로잡기 | macOS·Windows</title>
-<meta name="description" content="영어 자판으로 친 한글(gksrmffh → 한글로)처럼 입력 소스를 잘못 두고 친 글을 알아채고, Tab 한 번으로 원래 언어로 다시 쳐주는 무료 오픈소스 앱. macOS 메뉴바 앱, Windows 베타.">
+<meta name="description" content="영어 자판으로 친 한글(gksrmffh → 한글로)처럼 입력 소스를 잘못 두고 친 글을 알아채고, Tab 한 번으로 원래 언어로 다시 쳐주는 무료 오픈소스 앱. macOS 메뉴바 앱과 Windows 트레이 앱.">
 <link rel="canonical" href="https://henrynoowah.github.io/SpaType/">
 <link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/">
 <link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html">
@@ -15,7 +15,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="SpaType — 다시 칠 필요 없어요. Tab만 누르세요.">
-<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. 입력 소스를 잘못 두고 친 글을 Tab 한 번으로 바로잡는 무료 앱 (macOS, Windows 베타).">
+<meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. 입력 소스를 잘못 두고 친 글을 Tab 한 번으로 바로잡는 무료 앱 (macOS, Windows).">
 <meta property="og:image" content="https://henrynoowah.github.io/SpaType/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -35,9 +35,9 @@
    "@id": "https://henrynoowah.github.io/SpaType/#app",
    "name": "SpaType",
    "url": "https://henrynoowah.github.io/SpaType/",
-   "description": "영어 자판으로 친 한글(gksrmffh → 한글로)처럼 입력 소스를 잘못 두고 친 글을 알아채고, Tab 한 번으로 원래 언어로 다시 쳐주는 무료 오픈소스 앱. macOS 메뉴바 앱, Windows 베타.",
+   "description": "영어 자판으로 친 한글(gksrmffh → 한글로)처럼 입력 소스를 잘못 두고 친 글을 알아채고, Tab 한 번으로 원래 언어로 다시 쳐주는 무료 오픈소스 앱. macOS 메뉴바 앱과 Windows 트레이 앱.",
    "applicationCategory": "UtilitiesApplication",
-   "operatingSystem": "macOS 13+, Windows 10+ (beta)",
+   "operatingSystem": "macOS 13+, Windows 10+",
    "offers": {
     "@type": "Offer",
     "price": "0",
@@ -113,9 +113,9 @@
       <p class="lede">잘못된 입력 소스로 친 글을 알아보고, 원래 언어로 바꿔 쳐주는 macOS 메뉴바 앱.</p>
       <div class="cta">
         <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">macOS용 다운로드</a>
-        <a class="btn ghost" id="windl" href="#windows">Windows <span class="beta">베타</span></a>
+        <a class="btn ghost" id="windl" href="#windows">Windows</a>
       </div>
-      <p class="fine">무료 오픈소스 · macOS 13 이상 · Apple silicon &amp; Intel · Windows 10 이상 (베타)</p>
+      <p class="fine">무료 오픈소스 · macOS 13 이상 · Apple silicon &amp; Intel · Windows 10 이상</p>
     </div>
 
     <div class="demo" aria-label="예시: gksrmffh rkqwkrl 이 한글로 갑자기 로 바뀜">
@@ -182,14 +182,14 @@
 
   <section id="windows">
     <div class="wrap">
-      <h2>Windows <span class="beta">베타</span></h2>
-      <p class="sub">Microsoft 한국어 입력기에서 한↔영을 잘못 두고 친 글을 고쳐요. 아직 써 본 사람이 많지 않은 베타라서, 써 보고 알려 주시면 큰 도움이 돼요.</p>
+      <h2>Windows</h2>
+      <p class="sub">Microsoft 한국어 입력기에서 한↔영을 잘못 두고 친 글을 고쳐요. 써 보고 알려 주시면 큰 도움이 돼요.</p>
       <ol class="steps">
         <li><p><a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a>에서 <code>SpaType-Windows-&lt;버전&gt;.zip</code>을 받아 원하는 곳에 압축을 풀어요. 폴더 안 파일은 모두 함께 두세요.</p></li>
         <li><p><code>SpaTypeWin.exe</code>를 실행해요. 서명하지 않은 앱이라 SmartScreen이 막으면 <b>추가 정보 → 실행</b>을 눌러요. <b>스마트 앱 제어</b>가 켜진 Windows 11 PC에서는 실행 버튼 없이 막혀요. 서명된 버전을 준비하고 있어요.</p></li>
         <li><p>작업 표시줄 트레이에 아이콘이 생기면 동작 중이에요. 트레이 아이콘을 클릭하면 설정 창이 열려요. 거기서 <b>로그인할 때 실행</b>, 자동 변환, Enter로 바꾸기, 오타 교정을 고를 수 있어요.</p></li>
       </ol>
-      <p class="fine">베타에서는 한↔영 감지, Tab·Enter 교정, 자동 변환, 영어 오타 교정이 돼요. 새 버전이 나오면 알림이 뜨고, 클릭 한 번으로 설치하고 다시 실행해요(0.1.0-beta.4부터). AI, 선택해서 바꾸기, 다른 언어는 아직 없어요. 캐럿 위치를 알려 주지 않는 앱에서는 패널이 입력란 아래나 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.</p>
+      <p class="fine">한↔영 감지, Tab·Enter 교정, 자동 변환, 영어 오타 교정이 돼요. 새 버전이 나오면 알림이 뜨고, 클릭 한 번으로 설치하고 다시 실행해요(0.1.0-beta.4부터). AI, 선택해서 바꾸기, 다른 언어는 아직 없어요. 캐럿 위치를 알려 주지 않는 앱에서는 패널이 입력란 아래나 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.</p>
       <p class="fine">지우려면 설정 창에서 <b>로그인할 때 실행</b>을 끄고 트레이 메뉴에서 <b>종료</b>한 뒤, 압축을 푼 폴더를 지우면 돼요. 진단 기록을 켰다면 <code>%LOCALAPPDATA%\SpaType</code> 폴더도 지워요.</p>
       <p class="fine">코드 서명: Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a> (지금 신청 중이에요). <a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">서명 정책 (Code signing policy)</a> · <a href="privacy.html">개인정보 처리방침</a></p>
       <p class="fine">문제가 있으면 <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub 이슈</a>로 알려 주세요. 설정 창에서 <b>진단 기록 남기기</b>를 켜고 다시 해 본 뒤, <b>기록 열기</b>로 나오는 파일을 첨부해 주세요. 입력한 내용은 기록되지 않아요.</p>
@@ -232,11 +232,29 @@ if (onWindows) {
   macBtn.classList.add("ghost");
   macBtn.before(winBtn);
   winBtn.firstChild.textContent = "Windows용 다운로드 ";
-  document.querySelector(".lede").textContent = "한/영을 잘못 두고 친 글을 알아보고, 원래 언어로 바꿔 쳐주는 Windows 트레이 앱 (베타).";
+  document.querySelector(".lede").textContent = "한/영을 잘못 두고 친 글을 알아보고, 원래 언어로 바꿔 쳐주는 Windows 트레이 앱.";
 }
-// ponytail: Windows betas are pre-releases (never "latest"), so look through the list for the newest windows-v* zip
+// Windows releases are never marked "latest", so look through the list for the newest windows-v* zip.
+// By version, not list order: GitHub listed beta.9 before beta.10.
+function newerVersion(a, b) {  // > 0 when a is newer (semver, prereleases before the release)
+  const [ca, pa] = a.split("-"), [cb, pb] = b.split("-");
+  const na = ca.split(".").map(Number), nb = cb.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] || 0) !== (nb[i] || 0)) return (na[i] || 0) - (nb[i] || 0);
+  if (!pa || !pb) return (pa ? -1 : 0) - (pb ? -1 : 0);
+  const xa = pa.split("."), xb = pb.split(".");
+  for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+    if (xa[i] === undefined) return -1;
+    if (xb[i] === undefined) return 1;
+    const da = /^\d+$/.test(xa[i]), db = /^\d+$/.test(xb[i]);
+    if (da && db && Number(xa[i]) !== Number(xb[i])) return Number(xa[i]) - Number(xb[i]);
+    if (!(da && db) && xa[i] !== xb[i]) return da ? -1 : db ? 1 : xa[i] < xb[i] ? -1 : 1;
+  }
+  return 0;
+}
 fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
-  const rel = list.find(r => r.tag_name.startsWith("windows-v"));
+  const rel = list
+    .filter(r => !r.draft && r.tag_name.startsWith("windows-v") && r.assets.some(a => a.name.endsWith(".zip")))
+    .reduce((best, r) => !best || newerVersion(r.tag_name.slice(9), best.tag_name.slice(9)) > 0 ? r : best, null);
   const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
   if (!zip) return;
   document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);

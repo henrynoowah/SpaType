@@ -1,10 +1,10 @@
-# Windows (beta): runs the engine tests on Windows, builds SpaTypeWin, runs its self-test (real Windows spell
+# Windows: runs the engine tests on Windows, builds SpaTypeWin, runs its self-test (real Windows spell
 # checker + engine), and uploads exe + icon + Swift runtime DLLs. The macOS release workflow is separate and unchanged.
 #
 # When main gets a `version` (Sources/SpaTypeWin/Controller.swift) with no release yet, it's published as a GitHub
-# *pre-release* windows-v<version> (bump it in the PR; merging releases it). Pushing such a tag by hand still works.
-# It must stay a pre-release: the Mac updater installs the first .zip of releases/latest, and pre-releases are never
-# "latest". (release.yml only reacts to v* tags, so these don't trigger a Mac build.)
+# release windows-v<version> (bump it in the PR; merging releases it). Pushing such a tag by hand still works.
+# It must never be marked "latest" (--latest=false): the Mac updater installs the first .zip of releases/latest.
+# (release.yml only reacts to v* tags, so these don't trigger a Mac build.)
 name: Windows
 
 on:
@@ -80,7 +80,7 @@ jobs:
 
       # Microsoft Store package: same files + Resources/Windows (manifest, logos). Unsigned; the Store signs it.
       # Version: MSIX wants numeric a.b.c.0 (the Store reserves the 4th part), so 0.1.0-beta.N → 0.1.N.0 and a
-      # final 0.1.0 → 0.1.99.0 (patch × 100 + beta number, 99 for the release), which keeps every build increasing.
+      # release 0.2.0 → 0.2.99.0 (patch × 100 + beta number, 99 for a release), which keeps every build increasing.
       - name: Build MSIX for the Microsoft Store
         shell: pwsh
         env:
@@ -112,7 +112,7 @@ jobs:
           path: SpaType-*.msix
 
       # Creates the tag at this commit if it doesn't exist. (A tag made with github.token starts no other workflow.)
-      - name: Publish pre-release
+      - name: Publish release
         if: steps.release.outputs.tag != ''
         shell: bash
         env:
@@ -123,5 +123,5 @@ jobs:
           VERSION="${TAG#windows-v}"
           ZIP="SpaType-Windows-$VERSION.zip"
           pwsh -Command "Compress-Archive -Path SpaTypeWin -DestinationPath $ZIP"
-          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "SpaType for Windows $VERSION (베타)" --generate-notes
+          gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --latest=false \
+            --title "SpaType for Windows $VERSION" --generate-notes

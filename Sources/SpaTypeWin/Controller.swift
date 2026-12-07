@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.10"
+let version = "0.2.0"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -680,7 +680,7 @@ enum Tray {
         }
         func separator() { AppendMenuW(menu, UINT(0x800), 0, nil) }
 
-        add("SpaType \(version) (베타)", nil, disabled: true)
+        add("SpaType \(version)", nil, disabled: true)
         if !controller.judge.isAvailable { add("영어 맞춤법 검사기를 찾을 수 없어요", nil, disabled: true) }
         separator()
         add("켜기", .toggle, checked: controller.enabled)
