@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.1.0-beta.8"
+let version = "0.1.0-beta.9"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -75,6 +75,10 @@ final class Controller {
     /// changes), so UI Automation isn't asked about every letter while a syllable is being composed.
     private var verifyAgreements = 0
     private var caretLate = false
+    /// The window focus was last in: focus events that leave it where it was don't reset anything.
+    private var focusedWindows: (foreground: HWND?, focus: HWND?) = (nil, nil)
+    /// Diagnostics lines already written this run, so a cause that repeats on every key is logged once.
+    private var loggedOnce: Set<String> = []
 
     init() {
         let className = wideForever("SpaTypeMain")
@@ -115,7 +119,7 @@ final class Controller {
     // MARK: Hook (synchronous: decides only whether Tab / Enter is ours)
 
     /// Called for every key system-wide, so it only posts the key and returns. True swallows the key.
-    func keyboard(down: Bool, vk: UInt32, ours: Bool) -> Bool {
+    func keyboard(down: Bool, vk: UInt32, ours: Bool, injected: Bool = false) -> Bool {
         if ours { return false }  // our own SendInput; other injected keys (remapped 한/영) go on like typed ones
         if !down, heldKeyUps.remove(vk) != nil { return true }
         if down, correcting, !Key.modifiers.contains(vk), !(isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)) {
@@ -143,7 +147,7 @@ final class Controller {
         }
         if down {
             let shortcut = isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)
-            let flags = (isDown(0x10) ? 1 : 0) | (shortcut ? 2 : 0)
+            let flags = (isDown(0x10) ? 1 : 0) | (shortcut ? 2 : 0) | (injected ? 4 : 0)
             PostMessageW(window, Message.key, WPARAM(vk), LPARAM(flags))
         }
         return false
@@ -157,6 +161,11 @@ final class Controller {
         pausedSuggestion = nil
         typingPaused = false
         guard enabled, !Key.modifiers.contains(vk) else { return }
+        if Key.ignored.contains(vk) {
+            // Not a key the user pressed: VK_PROCESSKEY / VK_PACKET / 0xFF, which an IME or a tool can inject.
+            logOnce("ignored key 0x\(String(vk, radix: 16))\(flags & 4 != 0 ? " (injected)" : "") in \(Focus.exeName())")
+            return
+        }
         let shortcut = flags & 2 != 0
         engine.config.spellFix = Prefs.spellFix && judge.isAvailable
 
@@ -180,6 +189,10 @@ final class Controller {
             return
         }
         guard !shortcut, let stroke = Key.stroke(vk: vk, shift: flags & 1 != 0) else {
+            if !engine.currentWord.isEmpty || engine.hasRun {
+                // Which key, never which text: only keys that don't type anything get here.
+                logOnce("reset by key 0x\(String(vk, radix: 16))\(flags & 4 != 0 ? " (injected)" : "")\(shortcut ? " with Ctrl/Alt/Win" : "") in \(Focus.exeName())")
+            }
             resetAll()  // shortcuts, arrows, Esc, 한/영, 한자 …
             return
         }
@@ -323,6 +336,7 @@ final class Controller {
     /// Asks for the caret (on the caret thread); the panel shows when the answer comes back.
     private func show(_ suggestion: Suggestion) {
         let text = (typingPaused ? engine.finishingWord(suggestion) : suggestion).preview
+        logOnce("suggesting \(suggestion.from.displayName)→\(suggestion.target.displayName) in \(Focus.exeName())")
         pendingText = text
         if panel.isVisible { panel.show(text, near: panel.anchor) }  // new text now, moved when the caret is in
         caretGeneration &+= 1
@@ -467,6 +481,12 @@ final class Controller {
         heldKeys = []
     }
 
+    private func logOnce(_ line: @autoclosure () -> String) {
+        guard Diagnostics.enabled else { return }
+        let line = line()
+        if loggedOnce.insert(line).inserted { Diagnostics.log(line) }
+    }
+
     // MARK: Resets
 
     func resetAll() {
@@ -484,6 +504,15 @@ final class Controller {
     }
 
     func focusChanged() {
+        // IMEs raise focus events of their own while composing (candidate and composition windows); those must
+        // not end the word. A real move changes the foreground window or its focused one; a click resets anyway.
+        let now = (foreground: GetForegroundWindow(), focus: Focus.threadInfo()?.hwndFocus)
+        if now.foreground == focusedWindows.foreground, now.focus == focusedWindows.focus {
+            if !engine.currentWord.isEmpty || engine.hasRun { logOnce("focus event kept the word in \(Focus.exeName())") }
+            return
+        }
+        focusedWindows = now
+        if !engine.currentWord.isEmpty || engine.hasRun { logOnce("focus moved mid-word in \(Focus.exeName())") }
         resetAll()
         staleActual = nil
         verifyAgreements = 0
@@ -501,7 +530,8 @@ private let keyboardHook: HOOKPROC = { code, wParam, lParam in
         let message = UINT(wParam)
         let down = message == UINT(WM_KEYDOWN) || message == UINT(WM_SYSKEYDOWN)
         let up = message == UINT(WM_KEYUP) || message == UINT(WM_SYSKEYUP)
-        if (down || up), controller.keyboard(down: down, vk: event.vkCode, ours: event.dwExtraInfo == Key.ownInput) {
+        if (down || up), controller.keyboard(down: down, vk: event.vkCode, ours: event.dwExtraInfo == Key.ownInput,
+                                             injected: event.flags & 0x10 != 0) {  // LLKHF_INJECTED
             return 1
         }
     }
