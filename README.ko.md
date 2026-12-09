@@ -44,7 +44,7 @@ Microsoft 한국어 입력기용 트레이 앱이에요. 한/영 모드를 잘�
 2. 트레이 아이콘을 클릭하면 **설정** 창이 열려요: 자동 변환(끄기/약하게/보통/강하게), Enter로도 바꾸기, Windows 맞춤법 검사기로 영어 오타 교정과 교정 대기 시간, 켜기/끄기, 로그인할 때 실행, 진단 기록(켤 때만, 입력 내용은 기록 안 함). 오른쪽 클릭하면 켜기, 설정, 업데이트, 문제 알리기, 종료 메뉴가 떠요.
 3. 업데이트(zip 버전, 0.1.0-beta.4부터): 켤 때와 하루에 한 번 GitHub를 확인하고, 새 버전이 나오면 알림을 띄워요. 클릭하면 받아서 그 자리에서 파일을 바꾸고(이전 파일은 재시작 전까지 `*.old`로 남겨요) 다시 실행해요. Store 버전은 Store가 업데이트해요.
 
-한↔영 감지, Tab·Enter 교정, 자동 변환(Backspace로 되돌리기), 영어 오타 교정이 돼요 (AI, 선택해서 바꾸기, 다른 언어는 아직 없음). 패널은 Win32 캐럿, MSAA(Chrome, Edge, Electron), UI Automation(WinUI, Office) 순서로 캐럿을 찾아 그 아래에 뜨고(키보드 훅과 다른 스레드에서 찾아요), 다 실패하면 입력란 아래, 그다음 마우스 옆에 떠요. 관리자 권한으로 실행한 창에서는 동작하지 않아요.
+한↔영 감지, Tab·Enter 교정, 자동 변환(Backspace로 되돌리기), 영어 오타 교정, 선택해서 바꾸기(`dltkdgks`를 선택 → Tab → 이상한, 메모장·Edge·Chrome·Office처럼 UI Automation으로 글을 읽을 수 있는 앱)가 돼요. AI와 다른 언어는 아직 없어요. 패널은 Win32 캐럿, MSAA(Chrome, Edge, Electron), UI Automation(WinUI, Office) 순서로 캐럿을 찾아 그 아래에 뜨고(키보드 훅과 다른 스레드에서 찾아요), 다 실패하면 입력란 아래, 그다음 마우스 옆에 떠요. 관리자 권한으로 실행한 창에서는 동작하지 않아요.
 
 Windows 빌드는 [코드 서명 정책](CODE_SIGNING_POLICY.md)에 따라 서명해요 (SignPath.io 무료 코드 서명, 인증서는 SignPath Foundation, 지금 신청 중). 빌드와 자가 테스트(윈도우 맞춤법 검사기 + 엔진)는 `.github/workflows/windows.yml`에서 돌아요. `Sources/SpaTypeWin/Controller.swift`의 `version`을 올린 PR을 main에 머지하면 GitHub 릴리스(`windows-v<버전>`)로 배포돼요. 맥 업데이터가 최신(latest) 릴리스의 첫 zip을 설치하므로 Windows 릴리스는 latest로 표시하지 않아요(`--latest=false`). Windows 업데이터는 GitHub 목록 순서와 상관없이 가장 높은 `windows-v*` 버전을 골라요.
 

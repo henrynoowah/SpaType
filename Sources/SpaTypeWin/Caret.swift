@@ -30,7 +30,17 @@ enum Caret {
 
     private enum Request {
         static let locate = UINT(WM_APP) + 1, warmUp = UINT(WM_APP) + 2, characterBefore = UINT(WM_APP) + 3
+        static let selection = UINT(WM_APP) + 4
     }
+
+    /// What the last `requestSelection` found: the selected text (nil: none, or no TextPattern) and its box.
+    static var selection: (text: String, box: RECT?)? {
+        lock.lock()
+        defer { lock.unlock() }
+        return foundSelection
+    }
+    private static var foundSelection: (text: String, box: RECT?)?
+    private static var selectionMessage: UINT = 0
 
     /// What the last `requestCharacterBeforeCaret` found.
     static var characterBefore: Character? {
@@ -42,11 +52,12 @@ enum Caret {
     private static var characterMessage: UINT = 0
 
     /// Starts the worker. `message` is posted to `window` with the request's generation once `result` is ready,
-    /// `characterMessage` once `characterBefore` is.
-    static func start(notifying window: HWND?, with message: UINT, characterMessage: UINT) {
+    /// `characterMessage` once `characterBefore` is, `selectionMessage` once `selection` is.
+    static func start(notifying window: HWND?, with message: UINT, characterMessage: UINT, selectionMessage: UINT) {
         notify = window
         notifyMessage = message
         self.characterMessage = characterMessage
+        self.selectionMessage = selectionMessage
         let ready = DispatchSemaphore(value: 0)
         let thread = Thread {
             _ = CoInitializeEx(nil, DWORD(0x0))  // COINIT_MULTITHREADED
@@ -57,11 +68,12 @@ enum Caret {
             while GetMessageW(&message, nil, 0, 0) {
                 // Keys arrive faster than lookups, and one into an app busy composing a syllable can take long:
                 // take everything queued, answer only the newest of each, and the caret first (the panel waits on it).
-                var locate: WPARAM?, character: WPARAM?, warm = false
+                var locate: WPARAM?, character: WPARAM?, selection: WPARAM?, warm = false
                 repeat {
                     switch message.message {
                     case Request.locate: locate = message.wParam
                     case Request.characterBefore: character = message.wParam
+                    case Request.selection: selection = message.wParam
                     case Request.warmUp: warm = true
                     default: break
                     }
@@ -83,6 +95,15 @@ enum Caret {
                     Caret.lock.unlock()
                     PostMessageW(Caret.notify, Caret.characterMessage, generation, 0)
                 }
+                if let generation = selection {
+                    let element = UIA.focusedElement()
+                    let found = element.flatMap { UIA.selection(of: $0) }
+                    if let element { VTable.release(element) }
+                    Caret.lock.lock()
+                    Caret.foundSelection = found
+                    Caret.lock.unlock()
+                    PostMessageW(Caret.notify, Caret.selectionMessage, generation, 0)
+                }
             }
         }
         thread.start()
@@ -97,6 +118,11 @@ enum Caret {
     /// Reads the character before the caret (what the last key really typed); `characterMessage` follows.
     static func requestCharacterBeforeCaret(_ generation: WPARAM) {
         PostThreadMessageW(threadID, Request.characterBefore, generation, 0)
+    }
+
+    /// Reads the focused field's selection; `selectionMessage` follows.
+    static func requestSelection(_ generation: WPARAM) {
+        PostThreadMessageW(threadID, Request.selection, generation, 0)
     }
 
     /// The focused window changed: ask for its caret once, so Chrome and Electron (which build their
@@ -339,12 +365,25 @@ private enum UIA {
         return text(of: copy)?.last
     }
 
-    /// IUIAutomationTextRange::GetText (up to 16 characters).
-    private static func text(of range: UnsafeMutableRawPointer) -> String? {
+    /// The selected text, up to `limit` characters (one more says it's longer), and the box around it.
+    static func selection(of element: UnsafeMutableRawPointer, limit: Int32 = 201) -> (text: String, box: RECT?)? {
+        guard let range = selectionRange(element) else { return nil }
+        defer { VTable.release(range) }
+        guard let text = text(of: range, upTo: limit), !text.isEmpty else { return nil }
+        let box = rectangles(of: range).map { boxes in
+            boxes.dropFirst().reduce(boxes[0]) {
+                RECT(left: min($0.left, $1.left), top: min($0.top, $1.top), right: max($0.right, $1.right), bottom: max($0.bottom, $1.bottom))
+            }
+        }
+        return (text, box)
+    }
+
+    /// IUIAutomationTextRange::GetText (up to `limit` characters).
+    private static func text(of range: UnsafeMutableRawPointer, upTo limit: Int32 = 16) -> String? {
         typealias GetText = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeMutablePointer<UnsafeMutablePointer<WCHAR>?>) -> HRESULT
         typealias Free = @convention(c) (UnsafeMutablePointer<WCHAR>?) -> Void
         var text: UnsafeMutablePointer<WCHAR>?
-        guard VTable.method(range, 12, GetText.self)(range, 16, &text) == 0, let text else { return nil }
+        guard VTable.method(range, 12, GetText.self)(range, limit, &text) == 0, let text else { return nil }
         defer { VTable.function("oleaut32.dll", "SysFreeString", Free.self)?(text) }  // a BSTR
         return String(decodingCString: text, as: UTF16.self)
     }
