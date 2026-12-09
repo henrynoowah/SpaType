@@ -337,6 +337,20 @@ public final class Engine {
         return finishingWord(suggestion(for: strokes, from: from, target: run.target))
     }
 
+    /// Puts back what `s` replaced: deletes what it put on screen, switches back to `s.from` and replays the
+    /// original keys there. Nil into Japanese, where the result is still composing and can't be counted.
+    public func undoing(_ s: Suggestion) -> Suggestion? {
+        guard s.target.kind != .japaneseRomaji else { return nil }
+        let inserted = s.typesText
+            ? s.replacement.count + render(s.tailReplay, in: s.target).count
+            : render(s.replay, in: s.target).count
+        return Suggestion(
+            from: s.target, target: s.from, original: s.preview, preview: s.original, deleteCount: inserted,
+            replay: s.replay, replacement: render(s.replay, in: s.from), tailReplay: [], unfixedPreview: s.original,
+            replaysKeys: true
+        )
+    }
+
     private func makeSuggestion(_ all: [KeyStroke], from: SourceDescriptor, target: SourceDescriptor) -> Suggestion {
         let original = render(all, in: from)
         let replay = target.kind == .japaneseRomaji ? all.filter { !$0.isSpace } : all

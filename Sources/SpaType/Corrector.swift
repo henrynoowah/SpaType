@@ -21,7 +21,7 @@ final class Corrector {
 
     func enqueue(_ stroke: KeyStroke) { pending.append(stroke) }
 
-    func apply(_ suggestion: Suggestion, catalog: InputSourceCatalog, completion: @escaping () -> Void) {
+    func apply(_ suggestion: Suggestion, catalog: InputSourceCatalog, completion: @escaping (_ keysFollowed: Bool) -> Void) {
         guard !isBusy else { return }
         isBusy = true
         queue.async {
@@ -73,17 +73,19 @@ final class Corrector {
 
             // Checking for more keys and leaving the busy state happen together on main, so a key typed
             // in between can't be swallowed without being replayed.
+            var keysFollowed = false
             while true {
                 let keys: [KeyStroke] = DispatchQueue.main.sync {
                     let keys = self.pending
                     self.pending = []
                     if keys.isEmpty {
                         self.isBusy = false
-                        completion()
+                        completion(keysFollowed)
                     }
                     return keys
                 }
                 if keys.isEmpty { break }
+                keysFollowed = true
                 for stroke in keys {
                     Self.press(CGKeyCode(stroke.keyCode), shift: stroke.shift, source: source)
                     usleep(4_000)
