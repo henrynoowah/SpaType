@@ -44,6 +44,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var selectionWork: DispatchWorkItem?
     // Tab (and Enter, per Settings) accepts the suggestion; we also swallow the matching key-up.
     private var swallowedUpKey: UInt16?
+    /// What puts the last auto-conversion back, while Backspace would still mean "not that" (nothing typed since).
+    private var undo: Suggestion?
     /// Keys held back while a correction runs (their key-ups are swallowed too).
     private var heldKeys: Set<UInt16> = []
 
@@ -74,6 +76,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // The tap delivers on the main run loop. Handle each key right here, in order, so that by the
             // time Tab arrives the engine has seen every key typed before it.
             if self?.interceptAcceptKey(type: type, keyCode: keyCode, flags: flags) == true { return true }
+            let autorepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            if self?.interceptUndo(type: type, keyCode: keyCode, flags: flags, autorepeat: autorepeat) == true { return true }
             if type != .keyUp { self?.handle(type: type, keyCode: keyCode, flags: flags) }
             if type == .leftMouseUp || (type == .keyUp && Self.selectsText(keyCode, flags)) { self?.scheduleSelectionCheck() }
             return false
@@ -147,8 +151,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func selectedSourceChanged() {
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.corrector.isBusy else { return }
+            // Our own switch, reported late: the auto-conversion can still be undone.
+            let ours = self.undo.flatMap { $0.from.id == self.catalog.current?.id ? $0 : nil }
             self.clearStale()
             self.resetAll()
+            self.undo = ours
         }
     }
 
@@ -217,7 +224,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func judge(_ suggestion: Suggestion?) {
         if let suggestion {
             if shouldAutoConvert(suggestion) {
-                apply(suggestion)   // keys typed from here on are held and replayed after the fix
+                apply(suggestion, undoable: true)   // keys typed from here on are held and replayed after the fix
             } else {
                 scheduleShow()
             }
@@ -298,14 +305,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    private func apply(_ suggestion: Suggestion) {
+    /// Backspace as the first key after an auto-conversion puts it back, like undoing an autocorrection.
+    /// Only after auto-conversion: after Tab the user chose the fix, so Backspace means editing it.
+    private func interceptUndo(type: CGEventType, keyCode: UInt16, flags: CGEventFlags, autorepeat: Bool) -> Bool {
+        if type == .keyUp {
+            guard keyCode == USLayout.delete, swallowedUpKey == keyCode else { return false }
+            swallowedUpKey = nil
+            return true
+        }
+        guard let undo else { return false }
+        self.undo = nil   // any other key or click: the chance is gone
+        guard type == .keyDown, keyCode == USLayout.delete, !autorepeat, enabled, !corrector.isBusy,
+              flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty
+        else { return false }
+        swallowedUpKey = keyCode
+        DispatchQueue.main.async { [weak self] in self?.apply(undo) }
+        return true
+    }
+
+    private func apply(_ suggestion: Suggestion, undoable: Bool = false) {
         guard !corrector.isBusy else { return }
         hidePanel()
         engine.reset()
         lineStrokes = []
-        corrector.apply(suggestion, catalog: catalog) { [weak self] in
-            self?.clearStale()   // the corrector re-synced the app with the switch
-            self?.engine.reset()
+        corrector.apply(suggestion, catalog: catalog) { [weak self] keysFollowed in
+            guard let self else { return }
+            self.clearStale()   // the corrector re-synced the app with the switch
+            self.engine.reset()
+            // Keys typed during the fix landed after it: Backspace would then mean one of those.
+            if undoable, !keysFollowed { self.undo = self.engine.undoing(suggestion) }
         }
     }
 
@@ -528,6 +556,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func resetAll() {
+        undo = nil
         lineStrokes = []
         engine.reset()
         hidePanel()

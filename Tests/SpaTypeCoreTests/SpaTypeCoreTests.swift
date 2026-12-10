@@ -246,6 +246,33 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.deleteCount, "ㅗ디ㅣㅐ 재깅 ".count)
     }
 
+    func testUndoingPutsBackWhatWasTyped() throws {
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge())
+
+        // 영→한 typed as text: delete the Korean (space included), go back to ABC, replay the same keys.
+        let toKo = try XCTUnwrap(feed("gksrmffh rkqwkrl ", current: en, alternatives: [en, ko]))
+        let back = try XCTUnwrap(engine.undoing(toKo))
+        XCTAssertEqual(back.deleteCount, "한글로 갑자기 ".count)
+        XCTAssertEqual(back.from, ko)
+        XCTAssertEqual(back.target, en)
+        XCTAssertEqual(back.replay, KeyStroke.from(ascii: "gksrmffh rkqwkrl "))
+        XCTAssertFalse(back.typesText)
+
+        // Mid-word: the syllable left composing counts too.
+        for stroke in KeyStroke.from(ascii: "gksrmffh rk") { engine.type(stroke, current: en, alternatives: [en, ko]) }
+        let midWord = try XCTUnwrap(engine.currentSuggestion(includingCurrentWord: true))
+        XCTAssertEqual(engine.undoing(midWord)?.deleteCount, "한글로 가".count)
+
+        // 한→영 replayed as keys: one character per key, replayed back through the IME.
+        let toEn = try XCTUnwrap(feed("hello world ", current: ko, alternatives: [en, ko]))
+        let back2 = try XCTUnwrap(engine.undoing(toEn))
+        XCTAssertEqual(back2.deleteCount, "hello world ".count)
+        XCTAssertEqual(back2.target, ko)
+
+        // Into Japanese the result is still composing: can't count it, so no undo.
+        XCTAssertNil(engine.undoing(try XCTUnwrap(feed("arigatou ", current: en, alternatives: [en, ja]))))
+    }
+
     func testEnglishToJapanese() throws {
         let s = try XCTUnwrap(feed("arigatou ", current: en, alternatives: [en, ja]))
         XCTAssertEqual(s.target, ja)
