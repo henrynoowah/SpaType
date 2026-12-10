@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.2.1"
+let version = "0.2.2"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -40,7 +40,10 @@ final class Controller {
     /// Typing stopped for `Prefs.typoFixDelay` with the panel up: the word being typed counts as finished.
     private var typingPaused = false
     /// What the panel will show once the caret lookup for `caretGeneration` comes back.
-    private var pendingText: String?
+    private var pending: Suggestion?
+    /// Selected text that reads as typed in the wrong mode: Tab replaces it (see `selectionFound`).
+    private var selection: Suggestion?
+    private var selectionGeneration: WPARAM = 0
     private var caretGeneration: WPARAM = 0
 
     /// The keys of the line so far, in `lineSource`: re-judged when the IME turns out to have misreported 한/영.
@@ -66,10 +69,12 @@ final class Controller {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
         static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5, update = UINT(WM_APP) + 6
         static let typed = UINT(WM_APP) + 7, typist = UINT(WM_APP) + 8, undo = UINT(WM_APP) + 9
+        static let selection = UINT(WM_APP) + 10
     }
     enum Timer {
         static let show: UINT_PTR = 1, pause: UINT_PTR = 2, typoFix: UINT_PTR = 3, updateCheck: UINT_PTR = 4
         static let verify: UINT_PTR = 5, caretTimeout: UINT_PTR = 6, correctionWatchdog: UINT_PTR = 7
+        static let selection: UINT_PTR = 8
     }
 
     /// Typist jobs queued and not done yet, with what to log when each is. While any is, typed keys are held.
@@ -111,7 +116,7 @@ final class Controller {
         SetWinEventHook(DWORD(0x3), DWORD(0x3), nil, focusHook, 0, 0, 0)  // EVENT_SYSTEM_FOREGROUND
         SetWinEventHook(DWORD(0x8005), DWORD(0x8005), nil, focusHook, 0, 0, 0)  // EVENT_OBJECT_FOCUS
         Tray.add(window)
-        Caret.start(notifying: window, with: Message.caret, characterMessage: Message.typed)
+        Caret.start(notifying: window, with: Message.caret, characterMessage: Message.typed, selectionMessage: Message.selection)
         Typist.start(notifying: window, with: Message.typist)
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
@@ -167,6 +172,10 @@ final class Controller {
                 return true
             }
             if isTab { return false }
+        }
+        // Shift + arrows / Home / End / PgUp / PgDn, or Ctrl+A, just selected text: look at it once the app has.
+        if !down, (isDown(0x10) && (0x21...0x28).contains(vk)) || (vk == 0x41 && isDown(0x11)) {
+            selectionMayHaveChanged()
         }
         if down {
             let shortcut = isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)
@@ -342,6 +351,11 @@ final class Controller {
             caretTimedOut()
             return
         }
+        if id == Timer.selection {
+            selectionGeneration &+= 1
+            Caret.requestSelection(selectionGeneration)
+            return
+        }
         if id == Timer.verify {
             verifyGeneration &+= 1
             Caret.requestCharacterBeforeCaret(verifyGeneration)
@@ -359,7 +373,7 @@ final class Controller {
             show(suggestion)
         } else if id == Timer.typoFix {
             // Typing paused with the panel up: fix the word being typed too (as the Mac does).
-            guard panel.isVisible || pendingText != nil, let suggestion = engineSuggestion() else { return }
+            guard panel.isVisible || pending != nil, let suggestion = engineSuggestion() else { return }
             typingPaused = true
             show(suggestion)
         }
@@ -367,10 +381,10 @@ final class Controller {
 
     /// Asks for the caret (on the caret thread); the panel shows when the answer comes back.
     private func show(_ suggestion: Suggestion) {
-        let text = (typingPaused ? engine.finishingWord(suggestion) : suggestion).preview
+        let shown = typingPaused ? engine.finishingWord(suggestion) : suggestion
         logOnce("suggesting \(suggestion.from.displayName)→\(suggestion.target.displayName) in \(Focus.exeName())")
-        pendingText = text
-        if panel.isVisible { panel.show(text, near: panel.anchor) }  // new text now, moved when the caret is in
+        pending = shown
+        if panel.isVisible { present(shown, near: panel.anchor) }  // new text now, moved when the caret is in
         caretGeneration &+= 1
         Caret.request(caretGeneration)
         SetTimer(window, Timer.caretTimeout, 150, nil)  // the caret thread may be stuck in a slow app
@@ -381,26 +395,35 @@ final class Controller {
 
     /// The caret lookup for `generation` is done.
     func caretFound(_ generation: WPARAM) {
-        guard enabled, generation == caretGeneration, let text = pendingText else { return }
+        guard enabled, generation == caretGeneration, let shown = pending else { return }
         KillTimer(window, Timer.caretTimeout)
         if let caret = Caret.result {
-            panel.show(text, near: caret)  // also moves a panel the timeout put up
+            present(shown, near: caret)  // also moves a panel the timeout put up
         } else if !panel.isVisible {
-            panel.show(text, near: mouse())  // no caret anywhere (some games, old toolkits): near the mouse
+            present(shown, near: mouse())  // no caret anywhere (some games, old toolkits): near the mouse
         }
     }
 
     /// No answer from the caret thread in time (UI Automation calls into an app busy composing can take long):
     /// show the panel anyway, where we can tell without asking the app. A late answer still moves it.
     private func caretTimedOut() {
-        guard let text = pendingText, !panel.isVisible || panel.anchor.bottom <= panel.anchor.top else {
+        guard let shown = pending, !panel.isVisible || panel.anchor.bottom <= panel.anchor.top else {
             return  // already up with the new text, at the last caret
         }
         if !caretLate {
             caretLate = true
             Diagnostics.log("caret late (>150ms) in \(Focus.exeName())")
         }
-        panel.show(text, near: Caret.quickLocate() ?? mouse())
+        present(shown, near: Caret.quickLocate() ?? mouse())
+    }
+
+    /// The Mac's three lines: route (with how many typos were fixed), what accepting types, and how to.
+    private func present(_ s: Suggestion, near box: RECT) {
+        let fixed = s.fixedWordIndices.count
+        panel.show(route: "\(s.from.displayName) → \(s.target.displayName)" + (fixed > 0 ? " · 오타 \(fixed)개 고침" : ""),
+                   preview: s.preview,
+                   hint: (Prefs.enterAccepts ? "Tab·Enter" : "Tab") + " 바꾸기 · 계속 입력하면 무시",
+                   near: box)
     }
 
     private func mouse() -> RECT {
@@ -411,10 +434,36 @@ final class Controller {
 
     private func hidePanel() {
         panel.hide()
-        pendingText = nil
+        pending = nil
+        selection = nil
+        selectionGeneration &+= 1
         caretGeneration &+= 1  // a lookup still running is no longer wanted
         KillTimer(window, Timer.typoFix)
         KillTimer(window, Timer.caretTimeout)
+    }
+
+    // MARK: Selected text (mirrors AppController.checkSelection on the Mac)
+
+    /// A mouse-up or a selecting key: the app may have a new selection in a moment.
+    func selectionMayHaveChanged() {
+        SetTimer(window, Timer.selection, 150, nil)
+    }
+
+    /// The selection lookup for `generation` is done. Text typed in 영 that reads as Korean (`dltkdgks`) gets the
+    /// panel; Tab replaces it. Only 영 → 한, as on the Mac (Hangul back to keys isn't done).
+    func selectionFound(_ generation: WPARAM) {
+        guard generation == selectionGeneration, enabled, !correcting, !panel.isVisible, !excludedApp,
+              !Focus.isPasswordField, let selected = Caret.selection,
+              selected.text.count <= 200, !selected.text.contains(where: \.isNewline),
+              let strokes = KeyStroke.strokes(for: selected.text, in: english, renderer: USRenderer())
+        else { return }
+        engine.config.spellFix = Prefs.spellFix && judge.isAvailable
+        guard let found = engine.selectionSuggestion(for: strokes, from: english, alternatives: sources) else { return }
+        // With 한 already on, typed text would go through the IME: replay the keys there instead.
+        let suggestion = found.replacingSelection(replayingKeys: Focus.hangulMode() == true)
+        present(suggestion, near: selected.box ?? Caret.result ?? mouse())
+        selection = suggestion
+        logOnce("suggesting for a selection in \(Focus.exeName())")
     }
 
     // MARK: Accept
@@ -429,6 +478,11 @@ final class Controller {
     /// Tab, or Enter (`enter`) with Settings → Enter로도 바꾸기: Enter ends the word being typed, so it is
     /// spell-fixed too, and is typed after the fix so a chat message goes out corrected.
     func accept(enter: Bool) {
+        if let selected = selection, panel.isVisible {
+            resetAll()
+            apply(selected)  // replaced as it is; Enter doesn't add a line break after it
+            return
+        }
         let returnKey = enter ? press(UInt16(Key.enter)) : []
         engine.config.spellFix = Prefs.spellFix && judge.isAvailable
         guard let found = engineSuggestion(), panel.isVisible else {
@@ -582,6 +636,8 @@ private let keyboardHook: HOOKPROC = { code, wParam, lParam in
 private let mouseHook: HOOKPROC = { code, wParam, lParam in
     if code == HC_ACTION, [0x201, 0x204, 0x207].contains(UINT(wParam)) {  // L/R/M button down
         controller.resetAll()
+    } else if code == HC_ACTION, UINT(wParam) == 0x202 {  // left button up: a drag or double-click may have selected text
+        controller.selectionMayHaveChanged()
     }
     return CallNextHookEx(nil, code, wParam, lParam)
 }
@@ -600,6 +656,7 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
     case Controller.Message.typed: controller.verified(wParam)
     case Controller.Message.typist: controller.typistDone()
     case Controller.Message.undo: controller.undoLast()
+    case Controller.Message.selection: controller.selectionFound(wParam)
     case Controller.Message.tray:
         switch UINT(lParam & 0xFFFF) {
         case 0x202: SettingsWindow.show()  // left button up: the window, as most tray apps do

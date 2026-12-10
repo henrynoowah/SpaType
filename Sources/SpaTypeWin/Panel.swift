@@ -7,12 +7,18 @@ final class Panel {
     private(set) var anchor = RECT()
     private var window: HWND?
 
+    /// One line of the panel, as the Mac's: the route (영 → 한), the preview, then the hint.
+    fileprivate struct Line {
+        var text: [WCHAR]
+        var font: HFONT?
+        var color: COLORREF
+        var rect = RECT()
+    }
+
     // Read by the window procedure (a C callback, so no captures).
-    fileprivate static var text: [WCHAR] = []
-    fileprivate static let hint = wide("Tab")
-    fileprivate static var hintX: Int32 = 0
-    fileprivate static var font: HFONT?
-    fileprivate static let padding: Int32 = 10
+    fileprivate static var lines: [Line] = []
+    fileprivate static var small: HFONT?
+    fileprivate static var large: HFONT?
 
     init() {
         let className = wideForever("SpaTypePanel")
@@ -30,28 +36,40 @@ final class Panel {
         var round: UInt32 = 2  // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND (Windows 11; ignored before)
         _ = DwmSetWindowAttribute(window, DWORD(33), &round, DWORD(MemoryLayout<UInt32>.size))
 
-        let height = -Int32(15 * GetDpiForSystem() / 96)
-        Panel.font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Malgun Gothic"))  // DEFAULT_CHARSET, CLEARTYPE_QUALITY
+        // DEFAULT_CHARSET, CLEARTYPE_QUALITY
+        Panel.small = CreateFontW(-scaled(12), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Malgun Gothic"))
+        Panel.large = CreateFontW(-scaled(16), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, wide("Malgun Gothic"))
     }
 
-    /// Shows `text` just under `caret` (a box in screen pixels), or above it when there's no room below,
+    /// Shows the three lines just under `caret` (a box in screen pixels), or above it when there's no room below,
     /// kept inside that monitor's work area.
-    func show(_ text: String, near caret: RECT) {
+    func show(route: String, preview: String, hint: String, near caret: RECT) {
         guard let window else { return }
         anchor = caret
-        Panel.text = wide(text)
+        var lines = [
+            Line(text: wide(route), font: Panel.small, color: rgb(160, 160, 170)),
+            Line(text: wide(preview), font: Panel.large, color: rgb(245, 245, 245)),
+            Line(text: wide(hint), font: Panel.small, color: rgb(120, 120, 130)),
+        ]
+        let padX = scaled(11), padY = scaled(7), spacing = scaled(2)
         let dc = GetDC(window)
-        let previous = SelectObject(dc, UnsafeMutableRawPointer(Panel.font))
-        var textSize = SIZE(), hintSize = SIZE()
-        GetTextExtentPoint32W(dc, Panel.text, Int32(Panel.text.count - 1), &textSize)
-        GetTextExtentPoint32W(dc, Panel.hint, Int32(Panel.hint.count - 1), &hintSize)
-        SelectObject(dc, previous)
+        var widest: Int32 = 0, top = padY
+        for i in lines.indices {
+            let previous = SelectObject(dc, UnsafeMutableRawPointer(lines[i].font))
+            var size = SIZE()
+            GetTextExtentPoint32W(dc, lines[i].text, Int32(lines[i].text.count - 1), &size)
+            SelectObject(dc, previous)
+            widest = max(widest, size.cx)
+            lines[i].rect = RECT(left: padX, top: top, right: 0, bottom: top + size.cy)
+            top += size.cy + spacing
+        }
         ReleaseDC(window, dc)
+        // As on the Mac: 180–470 wide, a long preview cut short with "…".
+        let width = min(max(widest + 2 * padX, scaled(180)), scaled(470))
+        for i in lines.indices { lines[i].rect.right = width - padX }
+        let height = top - spacing + padY
+        Panel.lines = lines
 
-        let gap: Int32 = 14
-        Panel.hintX = Panel.padding + textSize.cx + gap
-        let width = Panel.hintX + hintSize.cx + Panel.padding
-        let height = max(textSize.cy, hintSize.cy) + 12
         var x = caret.left, y = caret.bottom + 4
         var monitor = MONITORINFO()
         monitor.cbSize = DWORD(MemoryLayout<MONITORINFO>.size)
@@ -84,15 +102,16 @@ private let panelProc: WNDPROC = { window, message, wParam, lParam in
     FillRect(dc, &bounds, background)
     DeleteObject(UnsafeMutableRawPointer(background))
 
-    SelectObject(dc, UnsafeMutableRawPointer(Panel.font))
     SetBkMode(dc, 1)  // TRANSPARENT
-    let format = UINT(0x20 | 0x4 | 0x800)  // DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX
-    var textRect = RECT(left: Panel.padding, top: 0, right: bounds.right, bottom: bounds.bottom)
-    SetTextColor(dc, rgb(245, 245, 245))
-    DrawTextW(dc, Panel.text, -1, &textRect, format)
-    var hintRect = RECT(left: Panel.hintX, top: 0, right: bounds.right, bottom: bounds.bottom)
-    SetTextColor(dc, rgb(150, 150, 160))
-    DrawTextW(dc, Panel.hint, -1, &hintRect, format)
+    let format = UINT(0x20 | 0x800 | 0x8000)  // DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS
+    for var line in Panel.lines {
+        SelectObject(dc, UnsafeMutableRawPointer(line.font))
+        SetTextColor(dc, line.color)
+        DrawTextW(dc, line.text, -1, &line.rect, format)
+    }
     EndPaint(window, &paint)
     return 0
 }
+
+/// `points` at the system's scale (96 DPI = 100%).
+private func scaled(_ points: Int32) -> Int32 { points * Int32(GetDpiForSystem()) / 96 }
