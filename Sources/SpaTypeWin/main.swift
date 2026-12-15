@@ -83,10 +83,9 @@ func selfTest(writingTo path: String) -> Int32 {
         check("한→영: 영 first, then delete and replay, Enter last",
               order == ["영", "pause", "keys \(toEnglish.deleteCount + toEnglish.replay.count)", "keys 1"], order.joined(separator: ", "))
     }
-    if let toEnglish, let back = controller.engine.undoing(toEnglish) {
-        let order = Controller.steps(for: back, trailing: [], useKey: false).map(\.summary)
-        check("undoing 한→영: delete in 영, then 한, then replay",
-              order == ["keys \(back.deleteCount)", "pause", "한", "pause", "keys \(back.replay.count)"], order.joined(separator: ", "))
+    if let found = controller.engine.selectionSuggestion(for: KeyStroke.from(ascii: "dltkdgks"), from: controller.english, alternatives: controller.sources) {
+        let order = Controller.steps(for: found.replacingSelection(replayingKeys: true), trailing: [], useKey: false).map(\.summary)
+        check("selection with 한 on: delete in 영, then 한, then replay", order == ["keys 1", "pause", "한", "pause", "keys 8"], order.joined(separator: ", "))
     }
     check("Shift+G is one key for the typist", Typist.groups(press(0x47, shift: true) + press(0x48)).map(\.count) == [4, 2])
     for size in [16, 20, 24, 32] {
