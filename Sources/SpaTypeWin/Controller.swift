@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.2.2"
+let version = "0.2.3"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -31,12 +31,6 @@ final class Controller {
     private var excludedApp = false
     /// Tab or Enter whose key-down accepted a suggestion: its key-up is swallowed too.
     private var swallowedUpKey: UInt32?
-    /// What puts the last auto-conversion back, while Backspace would still mean "not that" (nothing typed since).
-    private var undo: Suggestion?
-    /// Set once the auto-conversion's typing is done, unless keys typed meanwhile came after it.
-    private var undoWhenDone: Suggestion?
-    /// Taken from `undo` by the hook's Backspace, applied by `undoLast`.
-    private var undoing: Suggestion?
     /// Typing stopped for `Prefs.typoFixDelay` with the panel up: the word being typed counts as finished.
     private var typingPaused = false
     /// What the panel will show once the caret lookup for `caretGeneration` comes back.
@@ -68,7 +62,7 @@ final class Controller {
     enum Message {
         static let key = UINT(WM_APP) + 1, accept = UINT(WM_APP) + 2, tray = UINT(WM_APP) + 3
         static let autoConvert = UINT(WM_APP) + 4, caret = UINT(WM_APP) + 5, update = UINT(WM_APP) + 6
-        static let typed = UINT(WM_APP) + 7, typist = UINT(WM_APP) + 8, undo = UINT(WM_APP) + 9
+        static let typed = UINT(WM_APP) + 7, typist = UINT(WM_APP) + 8
         static let selection = UINT(WM_APP) + 10
     }
     enum Timer {
@@ -140,21 +134,6 @@ final class Controller {
             heldKeys.append((vk, isDown(0x10)))
             heldKeyUps.insert(vk)
             return true
-        }
-        // Backspace as the first key after an auto-conversion puts it back, like undoing an autocorrection.
-        if !down, vk == UInt32(Key.back), swallowedUpKey == vk {
-            swallowedUpKey = nil
-            return true
-        }
-        if down, let pending = undo {
-            undo = nil  // any other key: the chance is gone
-            let modified = isDown(0x10) || isDown(0x11) || isDown(0x12) || isDown(0x5B) || isDown(0x5C)
-            if vk == UInt32(Key.back), enabled, !modified {
-                undoing = pending
-                swallowedUpKey = vk
-                PostMessageW(window, Message.undo, 0, 0)
-                return true
-            }
         }
         let isTab = vk == UInt32(Key.tab), isEnter = vk == Key.enter
         if isTab || (isEnter && Prefs.enterAccepts) {
@@ -318,15 +297,6 @@ final class Controller {
             SetTimer(window, Timer.show, 40, nil)  // no longer converts on its own: just suggest
             return
         }
-        resetAll()
-        apply(suggestion)
-        undoWhenDone = engine.undoing(suggestion)
-    }
-
-    /// Backspace right after an auto-conversion (see `keyboard`).
-    func undoLast() {
-        guard let suggestion = undoing else { return }
-        undoing = nil
         resetAll()
         apply(suggestion)
     }
@@ -515,7 +485,7 @@ final class Controller {
     /// Korean IME swallowed the Backspaces.
     /// From 한: switch to 영 first (leaving 한 also commits the syllable being composed, where Backspace would only
     /// remove one jamo), then delete and replay the keys.
-    /// From 영 with keys to replay (undoing a 한→영 fix): delete in 영, then switch to 한 and replay through the IME.
+    /// From 영 with keys to replay (selected text with 한 on): delete in 영, then switch to 한 and replay through the IME.
     static func steps(for suggestion: Suggestion, trailing: [INPUT], useKey: Bool) -> [Typist.Step] {
         let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
         var steps: [Typist.Step]
@@ -555,9 +525,6 @@ final class Controller {
         }
         guard !correcting else { return }
         KillTimer(window, Timer.correctionWatchdog)
-        // Keys typed during the fix landed after it: Backspace would then mean one of those.
-        if heldKeys.isEmpty { undo = undoWhenDone }
-        undoWhenDone = nil
         guard !heldKeys.isEmpty else { return }
         let held = heldKeys
         heldKeys = []
@@ -583,7 +550,6 @@ final class Controller {
     // MARK: Resets
 
     func resetAll() {
-        undo = nil
         engine.reset()
         hidePanel()
         pausedSuggestion = nil
@@ -655,7 +621,6 @@ private let mainProc: WNDPROC = { window, message, wParam, lParam in
     case Controller.Message.update: Updater.handle(wParam)
     case Controller.Message.typed: controller.verified(wParam)
     case Controller.Message.typist: controller.typistDone()
-    case Controller.Message.undo: controller.undoLast()
     case Controller.Message.selection: controller.selectionFound(wParam)
     case Controller.Message.tray:
         switch UINT(lParam & 0xFFFF) {
