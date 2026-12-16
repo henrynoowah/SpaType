@@ -124,7 +124,7 @@ enum SettingsWindow {
         GetMonitorInfoW(MonitorFromPoint(cursor, DWORD(2)), &monitor)  // MONITOR_DEFAULTTONEAREST
         let area = monitor.rcWork
         // WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX; WS_EX_CONTROLPARENT (Tab moves between the controls)
-        handle = CreateWindowExW(DWORD(0x10000), className, wide("SpaType 설정"), DWORD(0xC0_0000 | 0x8_0000 | 0x2_0000),
+        handle = CreateWindowExW(DWORD(0x10000), className, wide(L("SpaType 설정", "SpaType 設定")), DWORD(0xC0_0000 | 0x8_0000 | 0x2_0000),
                                  (area.left + area.right) / 2, (area.top + area.bottom) / 2, 100, 100,
                                  nil, nil, GetModuleHandleW(nil), nil)
         guard let handle else { return }
@@ -167,23 +167,23 @@ enum SettingsWindow {
         if Updater.isSupported {
             let button = controls[.update] ?? nil
             if Updater.isInstalling {
-                setCaption(.update, "설치하는 중이에요. 끝나면 SpaType이 다시 실행돼요.")
-                SetWindowTextW(button, wide("설치 중…"))
+                setCaption(.update, L("설치하는 중이에요. 끝나면 SpaType이 다시 실행돼요.", "インストールしています。完了すると SpaType が再起動します。"))
+                SetWindowTextW(button, wide(L("설치 중…", "インストール中…")))
             } else if let release = Updater.available {
-                setCaption(.update, "\(release.version)이(가) 나왔어요 (지금 \(version)). 설치하면 SpaType이 다시 실행돼요.")
-                SetWindowTextW(button, wide("설치"))
+                setCaption(.update, L("\(release.version)이(가) 나왔어요 (지금 \(version)). 설치하면 SpaType이 다시 실행돼요.", "\(release.version) が公開されています (現在 \(version))。インストールすると SpaType が再起動します。"))
+                SetWindowTextW(button, wide(L("설치", "インストール")))
             } else {
-                setCaption(.update, Updater.isChecking ? "새 버전을 확인하는 중이에요."
-                    : Updater.hasChecked ? "\(version)이 최신 버전이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요."
-                    : "지금 \(version)이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요.")
-                SetWindowTextW(button, wide("확인"))
+                setCaption(.update, Updater.isChecking ? L("새 버전을 확인하는 중이에요.", "新しいバージョンを確認しています。")
+                    : Updater.hasChecked ? L("\(version)이 최신 버전이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요.", "\(version) は最新バージョンです。1 日に 1 回確認し、新しいバージョンが公開されたらお知らせします。")
+                    : L("지금 \(version)이에요. 하루에 한 번 확인하고, 새 버전이 나오면 알려 드려요.", "現在のバージョンは \(version) です。1 日に 1 回確認し、新しいバージョンが公開されたらお知らせします。"))
+                SetWindowTextW(button, wide(L("확인", "確認")))
             }
             EnableWindow(button, !Updater.isInstalling && !Updater.isChecking)
         }
         setCaption(.autoConvert, Prefs.autoConvert.caption)
         setCaption(.spellFix, !spellAvailable
-            ? "영어 맞춤법 검사기를 찾을 수 없어요. Windows 언어 설정에 영어(미국)를 추가하면 쓸 수 있어요."
-            : Prefs.spellFix ? "Windows 맞춤법 검사기로 영어 오타도 같이 고쳐요 (recieve → receive)." : "다시 친 글자 그대로 바꿔요.")
+            ? L("영어 맞춤법 검사기를 찾을 수 없어요. Windows 언어 설정에 영어(미국)를 추가하면 쓸 수 있어요.", "英語のスペル チェック機能が見つかりません。Windows の言語設定に英語 (米国) を追加すると使用できます。")
+            : Prefs.spellFix ? L("Windows 맞춤법 검사기로 영어 오타도 같이 고쳐요 (recieve → receive).", "Windows のスペル チェックで英語の入力ミスも修正します (recieve → receive)。") : L("다시 친 글자 그대로 바꿔요.", "入力した文字をそのまま変換します。"))
         layout()
     }
 
@@ -196,29 +196,29 @@ enum SettingsWindow {
         grayTexts = []
         headers = []
 
-        section("변환")
-        row(.autoConvert, "자동 변환", "", combo: AutoConvert.allCases.map(\.title))
-        row(.enterAccepts, "Enter로도 바꾸기", "제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.", check: true)
-        section("오타 교정")
-        row(.spellFix, "오타 교정", "", combo: ["끄기", "맞춤법 검사기"])
-        row(.typoFixDelay, "교정 대기 시간", "입력을 이만큼 멈추면 치던 단어까지 고쳐요.",
-            combo: Prefs.typoFixDelayChoices.map { String(format: "%.1f초", Double($0) / 1000) })
-        section("일반")
-        row(.enabled, "SpaType 켜기", "끄면 감지하지도, 제안하지도 않아요. 트레이 메뉴에서도 켜고 끌 수 있어요.", check: true)
+        section(L("변환", "変換"))
+        row(.autoConvert, L("자동 변환", "自動変換"), "", combo: AutoConvert.allCases.map(\.title))
+        row(.enterAccepts, L("Enter로도 바꾸기", "Enter でも変換"), L("제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.", "候補が表示されているときに Enter を押すと、変換してから Enter を入力します。チャットでは修正後の文章が送信されます。"), check: true)
+        section(L("오타 교정", "入力ミスの修正"))
+        row(.spellFix, L("오타 교정", "入力ミスの修正"), "", combo: [L("끄기", "オフ"), L("맞춤법 검사기", "スペル チェック")])
+        row(.typoFixDelay, L("교정 대기 시간", "修正までの待ち時間"), L("입력을 이만큼 멈추면 치던 단어까지 고쳐요.", "入力がこの時間止まると、入力中の単語も修正します。"),
+            combo: Prefs.typoFixDelayChoices.map { String(format: L("%.1f초", "%.1f 秒"), Double($0) / 1000) })
+        section(L("일반", "全般"))
+        row(.enabled, L("SpaType 켜기", "SpaType を有効にする"), L("끄면 감지하지도, 제안하지도 않아요. 트레이 메뉴에서도 켜고 끌 수 있어요.", "オフにすると、検出も候補の表示も行いません。トレイ メニューからもオン/オフを切り替えられます。"), check: true)
         if Package.isPackaged {
-            row(.startAtLogin, "로그인할 때 실행", "Microsoft Store 버전은 Windows 설정의 시작 앱에서 켜고 꺼요.", button: "Windows 설정 열기")
+            row(.startAtLogin, L("로그인할 때 실행", "サインイン時に起動"), L("Microsoft Store 버전은 Windows 설정의 시작 앱에서 켜고 꺼요.", "Microsoft Store 版は、Windows の設定の [スタートアップ] でオン/オフを切り替えます。"), button: L("Windows 설정 열기", "Windows の設定を開く"))
         } else {
-            row(.startAtLogin, "로그인할 때 실행", "Windows에 로그인하면 SpaType을 바로 실행해요.", check: true)
+            row(.startAtLogin, L("로그인할 때 실행", "サインイン時に起動"), L("Windows에 로그인하면 SpaType을 바로 실행해요.", "Windows にサインインすると SpaType をすぐに起動します。"), check: true)
         }
-        row(.diagnostics, "진단 기록 남기기",
-            "앱 이름, 한/영 상태, 캐럿을 찾은 방법, 오류를 이 PC의 기록 파일에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.",
-            check: true, extra: (.openLog, "기록 열기"))
+        row(.diagnostics, L("진단 기록 남기기", "診断ログを記録"),
+            L("앱 이름, 한/영 상태, 캐럿을 찾은 방법, 오류를 이 PC의 기록 파일에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.", "アプリ名、IME の入力モード、キャレットの検出方法、エラーをこの PC のログ ファイルに記録します。入力した文字は記録されず、PC の外に送信されることもありません。"),
+            check: true, extra: (.openLog, L("기록 열기", "ログを開く")))
         if Updater.isSupported {  // the Store updates its own package
-            row(.update, "업데이트", "", button: "확인")
+            row(.update, L("업데이트", "更新"), "", button: L("확인", "確認"))
         }
 
         let versionText = staticText("SpaType \(version)", gray: true)
-        let reset = Control(window: button(.reset, "기본값으로 초기화"), kind: .button, title: "기본값으로 초기화")
+        let reset = Control(window: button(.reset, L("기본값으로 초기화", "既定値にリセット")), kind: .button, title: L("기본값으로 초기화", "既定値にリセット"))
         footer = (versionText, reset)
     }
 

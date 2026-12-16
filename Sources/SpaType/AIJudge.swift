@@ -18,19 +18,19 @@ enum AIJudge {
             switch model.availability {
             case .available:
                 let korean = model.supportedLanguages.contains { $0.languageCode?.identifier == "ko" }
-                return korean ? "" : "Apple 모델이 한국어를 지원하지 않아요"
+                return korean ? "" : L("Apple 모델이 한국어를 지원하지 않아요", "Appleのモデルが韓国語に対応していません")
             case .unavailable(.deviceNotEligible):
-                return "Apple Intelligence를 지원하는 Mac이 필요해요"
+                return L("Apple Intelligence를 지원하는 Mac이 필요해요", "Apple Intelligenceに対応したMacが必要です")
             case .unavailable(.appleIntelligenceNotEnabled):
-                return "시스템 설정에서 Apple Intelligence를 켜 주세요"
+                return L("시스템 설정에서 Apple Intelligence를 켜 주세요", "システム設定でApple Intelligenceをオンにしてください")
             case .unavailable(.modelNotReady):
-                return "Apple 모델을 내려받는 중이에요"
+                return L("Apple 모델을 내려받는 중이에요", "Appleのモデルをダウンロード中です")
             case .unavailable:
-                return "Apple 모델을 쓸 수 없어요"
+                return L("Apple 모델을 쓸 수 없어요", "Appleのモデルを使用できません")
             }
         }
         #endif
-        return "macOS 26 이상과 Apple Intelligence가 필요해요"
+        return L("macOS 26 이상과 Apple Intelligence가 필요해요", "macOS 26以降とApple Intelligenceが必要です")
     }
 
     /// Loads the model ahead of the first question so the first answer isn't slow.

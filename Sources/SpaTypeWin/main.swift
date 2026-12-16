@@ -9,6 +9,7 @@ import WinSDK
 
 _ = CoInitializeEx(nil, DWORD(0x2))  // COINIT_APARTMENTTHREADED, for the spell checker
 _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT(bitPattern: -4))  // per-monitor v2: real caret coordinates
+UILanguage.japanese = GetUserDefaultUILanguage() & 0x3FF == 0x11  // LANG_JAPANESE: the UI in Japanese
 
 /// Runs the checks that need real Windows, writes the results to `path`, and returns the number of failures.
 func selfTest(writingTo path: String) -> Int32 {

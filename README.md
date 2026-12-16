@@ -6,13 +6,13 @@
 
 <p align="center">A macOS menu bar app that notices when you typed in the wrong input source and retypes it in the language you meant.</p>
 
-<p align="center"><a href="https://henrynoowah.github.io/SpaType/en.html">Website</a> · <b>English</b> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="https://henrynoowah.github.io/SpaType/en.html">Website</a> · <b>English</b> · <a href="README.ko.md">한국어</a> · <a href="README.ja.md">日本語</a></p>
 
 > The name comes from the most common typo Korean users make: type "넴" ("yep") with the keyboard still in English and you get `spa`.
 
 `gksrmffh rkqwkrl` → **한글로 갑자기**. When SpaType sees text that only makes sense in another of your enabled input sources, it shows the fixed version next to the caret. Press **Tab** and it deletes what you typed, switches the input source, and replays the same keys.
 
-It isn't limited to Korean and English. Any pair of input sources you have enabled works (en↔ko, en→ja, en↔ru, en↔el …).
+It isn't limited to Korean and English. Any pair of input sources you have enabled works (en↔ko, en↔ja, en↔ru, en↔el …).
 
 ## Features
 

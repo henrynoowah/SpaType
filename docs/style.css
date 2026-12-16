@@ -33,6 +33,8 @@ body {
   font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif;
   word-break: keep-all;
 }
+/* Japanese has no spaces between words, so keep-all would never wrap it */
+:lang(ja) { word-break: normal; line-break: strict; }
 a { color: var(--accent); }
 code, kbd { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em; }
 p kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 .4em; background: var(--card); }
@@ -80,6 +82,9 @@ code { background: var(--card); border: 1px solid var(--line); border-radius: 6p
 .typed .wrong { width: calc(16ch + 4px); animation: type 7s steps(16, end) infinite, out 7s infinite; }
 .typed .right { opacity: 0; animation: in 7s infinite; font-family: -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif; }
 @keyframes type { 0% { width: 0; } 30%, 100% { width: calc(16ch + 4px); } }
+/* ja.html types an 8-key word (arigatou) instead of 16 */
+.typed .short { width: calc(8ch + 4px); animation: type8 7s steps(8, end) infinite, out 7s infinite; }
+@keyframes type8 { 0% { width: 0; } 30%, 100% { width: calc(8ch + 4px); } }
 @keyframes out { 0%, 55% { opacity: 1; } 57%, 100% { opacity: 0; } }
 @keyframes in { 0%, 57% { opacity: 0; } 59%, 94% { opacity: 1; } 97%, 100% { opacity: 0; } }
 .panel { animation: pop 7s infinite; }

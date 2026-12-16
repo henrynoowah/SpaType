@@ -1,4 +1,5 @@
 import AppKit
+import SpaTypeCore
 
 /// The menu bar icon: a small keycap with "s" top-right and "ㄴ" bottom-left, matching the app icon.
 /// Drawn in code as a template image, so macOS tints it for light/dark menu bars and highlights,
@@ -20,7 +21,7 @@ enum MenuBarIcon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = badge ? "SpaType — 새 버전 있음" : "SpaType"
+        image.accessibilityDescription = badge ? L("SpaType — 새 버전 있음", "SpaType — 新しいバージョンあり") : "SpaType"
         return image
     }
 

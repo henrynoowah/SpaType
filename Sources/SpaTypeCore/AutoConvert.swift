@@ -16,17 +16,17 @@ public enum AutoConvert: Int, CaseIterable {
 
     public var title: String {
         switch self {
-        case .off: return "끄기"
-        case .gentle: return "약하게"
-        case .normal: return "보통"
-        case .eager: return "강하게"
+        case .off: return L("끄기", "オフ")
+        case .gentle: return L("약하게", "弱")
+        case .normal: return L("보통", "標準")
+        case .eager: return L("강하게", "強")
         }
     }
 
     /// The Settings explanation for this level.
     public var caption: String {
-        guard let keys = threshold else { return "자동으로 바꾸지 않아요. 제안이 뜨면 Tab으로 바꿔요." }
-        return "다른 입력 소스로 잘못 친 글이 \(keys)타 이상 이어지면 Tab 없이 바로 바꿔요."
+        guard let keys = threshold else { return L("자동으로 바꾸지 않아요. 제안이 뜨면 Tab으로 바꿔요.", "自動では置き換えません。候補が表示されたらTabで置き換えます。") }
+        return L("다른 입력 소스로 잘못 친 글이 \(keys)타 이상 이어지면 Tab 없이 바로 바꿔요.", "別の入力ソースで誤って入力した文字が\(keys)打鍵以上続くと、Tabなしですぐに置き換えます。")
     }
 
     /// The run is long enough to convert at the word boundary without Tab. Japanese, either way, is never converted

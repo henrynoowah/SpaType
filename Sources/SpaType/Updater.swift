@@ -1,5 +1,6 @@
 import AppKit
 import Security
+import SpaTypeCore
 
 /// Checks GitHub Releases for a newer version and installs it on request.
 /// Public repo, unauthenticated API (60 requests/hour per IP) — no token needed.
@@ -57,13 +58,13 @@ final class Updater {
         let bundleURL = Bundle.main.bundleURL
         // Opened straight from Downloads, macOS runs a read-only copy from a random path: nothing to replace.
         guard !bundleURL.path.contains("/AppTranslocation/") else {
-            failure(UpdateError("SpaType을 응용 프로그램 폴더로 옮긴 뒤 다시 실행하고 설치해 주세요."))
+            failure(UpdateError(L("SpaType을 응용 프로그램 폴더로 옮긴 뒤 다시 실행하고 설치해 주세요.", "SpaTypeを「アプリケーション」フォルダに移動して開き直してから、インストールしてください。")))
             return
         }
         isInstalling = true
         URLSession.shared.downloadTask(with: release.zipURL) { [weak self] zip, _, error in
             do {
-                guard let zip else { throw error ?? UpdateError("다운로드에 실패했어요.") }
+                guard let zip else { throw error ?? UpdateError(L("다운로드에 실패했어요.", "ダウンロードに失敗しました。")) }
                 // Same volume as the app, so the final swap is a rename.
                 let work = try FileManager.default.url(
                     for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: bundleURL, create: true
@@ -94,10 +95,10 @@ final class Updater {
               SecCodeCopyStaticCode(me, [], &meStatic) == errSecSuccess, let meStatic,
               SecCodeCopyDesignatedRequirement(meStatic, [], &requirement) == errSecSuccess, let requirement,
               SecStaticCodeCreateWithPath(app as CFURL, [], &candidate) == errSecSuccess, let candidate
-        else { throw UpdateError("서명 정보를 읽지 못했어요.") }
+        else { throw UpdateError(L("서명 정보를 읽지 못했어요.", "署名情報を読み取れませんでした。")) }
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCheckValidity(candidate, flags, requirement) == errSecSuccess else {
-            throw UpdateError("새 버전의 서명이 현재 앱과 달라서 설치하지 않았어요.")
+            throw UpdateError(L("새 버전의 서명이 현재 앱과 달라서 설치하지 않았어요.", "新しいバージョンの署名が現在のアプリと異なるため、インストールしませんでした。"))
         }
     }
 
@@ -107,7 +108,7 @@ final class Updater {
         process.arguments = args
         try process.run()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw UpdateError("압축을 풀지 못했어요.") }
+        guard process.terminationStatus == 0 else { throw UpdateError(L("압축을 풀지 못했어요.", "圧縮ファイルを展開できませんでした。")) }
     }
 
     private static func relaunch(_ bundleURL: URL) {

@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.2.4"
+let version = "0.2.5"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -122,7 +122,7 @@ final class Controller {
         focusChanged()
         Diagnostics.log("SpaType \(version) started, spell checker \(judge.isAvailable ? "ok" : "missing")")
         if Updater.justUpdated {
-            Tray.notify("SpaType \(version)(으)로 업데이트했어요", "트레이 아이콘을 클릭하면 설정을 볼 수 있어요.", onClick: SettingsWindow.show)
+            Tray.notify(L("SpaType \(version)(으)로 업데이트했어요", "SpaType を \(version) に更新しました"), L("트레이 아이콘을 클릭하면 설정을 볼 수 있어요.", "トレイ アイコンをクリックすると設定を表示できます。"), onClick: SettingsWindow.show)
         }
         if Updater.isSupported {
             Updater.check(userInitiated: false)
@@ -403,9 +403,9 @@ final class Controller {
     /// The Mac's three lines: route (with how many typos were fixed), what accepting types, and how to.
     private func present(_ s: Suggestion, near box: RECT) {
         let fixed = s.fixedWordIndices.count
-        panel.show(route: "\(s.from.displayName) → \(s.target.displayName)" + (fixed > 0 ? " · 오타 \(fixed)개 고침" : ""),
+        panel.show(route: "\(s.from.displayName) → \(s.target.displayName)" + (fixed > 0 ? L(" · 오타 \(fixed)개 고침", " · 入力ミスを \(fixed) 件修正") : ""),
                    preview: s.preview,
-                   hint: (Prefs.enterAccepts ? "Tab·Enter" : "Tab") + " 바꾸기 · 계속 입력하면 무시",
+                   hint: (Prefs.enterAccepts ? "Tab·Enter" : "Tab") + L(" 바꾸기 · 계속 입력하면 무시", " で置き換え · 入力を続けると無視"),
                    near: box)
     }
 
@@ -761,24 +761,24 @@ enum Tray {
         func separator() { AppendMenuW(menu, UINT(0x800), 0, nil) }
 
         add("SpaType \(version)", nil, disabled: true)
-        if !controller.judge.isAvailable { add("영어 맞춤법 검사기를 찾을 수 없어요", nil, disabled: true) }
+        if !controller.judge.isAvailable { add(L("영어 맞춤법 검사기를 찾을 수 없어요", "英語のスペル チェック機能が見つかりません"), nil, disabled: true) }
         separator()
-        add("켜기", .toggle, checked: controller.enabled)
-        add("설정…", .settings)
-        if Diagnostics.enabled { add("진단 기록 열기", .openLog) }
+        add(L("켜기", "有効"), .toggle, checked: controller.enabled)
+        add(L("설정…", "設定…"), .settings)
+        if Diagnostics.enabled { add(L("진단 기록 열기", "診断ログを開く"), .openLog) }
         separator()
         if Updater.isSupported {  // the Store updates its own package
             if Updater.isInstalling {
-                add("업데이트 설치 중…", nil, disabled: true)
+                add(L("업데이트 설치 중…", "更新をインストール中…"), nil, disabled: true)
             } else if let release = Updater.available {
-                add("SpaType \(release.version) 설치…", .installUpdate)
+                add(L("SpaType \(release.version) 설치…", "SpaType \(release.version) をインストール…"), .installUpdate)
             } else {
-                add(Updater.isChecking ? "새 버전 확인 중…" : "새 버전 확인…", .checkUpdate, disabled: Updater.isChecking)
+                add(Updater.isChecking ? L("새 버전 확인 중…", "更新を確認中…") : L("새 버전 확인…", "更新の確認…"), .checkUpdate, disabled: Updater.isChecking)
             }
         }
-        add("문제 알리기…", .report)
+        add(L("문제 알리기…", "問題を報告…"), .report)
         separator()
-        add("종료", .quit)
+        add(L("종료", "終了"), .quit)
 
         var point = POINT()
         GetCursorPos(&point)

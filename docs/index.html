@@ -8,12 +8,14 @@
 <link rel="canonical" href="https://henrynoowah.github.io/SpaType/">
 <link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/">
 <link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html">
+<link rel="alternate" hreflang="ja" href="https://henrynoowah.github.io/SpaType/ja.html">
 <link rel="alternate" hreflang="x-default" href="https://henrynoowah.github.io/SpaType/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SpaType">
 <meta property="og:url" content="https://henrynoowah.github.io/SpaType/">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:title" content="SpaType — 다시 칠 필요 없어요. Tab만 누르세요.">
 <meta property="og:description" content="gksrmffh rkqwkrl → 한글로 갑자기. 입력 소스를 잘못 두고 친 글을 Tab 한 번으로 바로잡는 무료 앱 (macOS, Windows).">
 <meta property="og:image" content="https://henrynoowah.github.io/SpaType/og.png">
@@ -64,7 +66,8 @@
    ],
    "inLanguage": [
     "ko",
-    "en"
+    "en",
+    "ja"
    ],
    "author": {
     "@type": "Person",
@@ -82,7 +85,8 @@
    "url": "https://henrynoowah.github.io/SpaType/",
    "inLanguage": [
     "ko",
-    "en"
+    "en",
+    "ja"
    ],
    "about": {
     "@id": "https://henrynoowah.github.io/SpaType/#app"
@@ -103,6 +107,7 @@
     <a href="#windows">Windows</a>
     <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
     <a class="lang" href="en.html" hreflang="en" lang="en">English</a>
+    <a class="lang" href="ja.html" hreflang="ja" lang="ja">日本語</a>
   </nav>
 </header>
 
@@ -148,7 +153,7 @@
   <section id="features">
     <div class="wrap">
       <h2>단어 하나가 아니라 실수 전체를 고쳐요</h2>
-      <p class="sub">한영만 다루는 게 아니라, 시스템에 켜둔 입력 소스끼리라면 어떤 조합이든 감지해요 (en↔ko, en→ja, en↔ru, en↔el …). 이름은 "넴"을 영어 자판으로 치면 나오는 <code>spa</code>에서 왔어요.</p>
+      <p class="sub">한영만 다루는 게 아니라, 시스템에 켜둔 입력 소스끼리라면 어떤 조합이든 감지해요 (en↔ko, en↔ja, en↔ru, en↔el …). 이름은 "넴"을 영어 자판으로 치면 나오는 <code>spa</code>에서 왔어요.</p>
       <div class="grid">
         <div class="card"><h3>문장 단위 교정</h3><p>첫 감지 후 계속 쳐도 문장 전체를 모아 한 번에 고쳐요. 중간 오타, 숫자, 짧은 단어도 함께 묶어요.</p></div>
         <div class="card"><h3>실시간 감지</h3><p>스페이스나 잠깐 멈췄을 때 판정하고, 한 번 감지된 뒤에는 키를 칠 때마다 미리보기가 바뀌어요. Enter로 다음 줄로 넘어가도 이어서 감지해요.</p></div>
@@ -183,13 +188,13 @@
   <section id="windows">
     <div class="wrap">
       <h2>Windows</h2>
-      <p class="sub">Microsoft 한국어 입력기에서 한↔영을 잘못 두고 친 글을 고쳐요. 써 보고 알려 주시면 큰 도움이 돼요.</p>
+      <p class="sub">Microsoft 한국어·일본어 입력기에서 한↔영(あ↔A)을 잘못 두고 친 글을 고쳐요. 써 보고 알려 주시면 큰 도움이 돼요.</p>
       <ol class="steps">
         <li><p><a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a>에서 <code>SpaType-Windows-&lt;버전&gt;.zip</code>을 받아 원하는 곳에 압축을 풀어요. 폴더 안 파일은 모두 함께 두세요.</p></li>
         <li><p><code>SpaTypeWin.exe</code>를 실행해요. 서명하지 않은 앱이라 SmartScreen이 막으면 <b>추가 정보 → 실행</b>을 눌러요. <b>스마트 앱 제어</b>가 켜진 Windows 11 PC에서는 실행 버튼 없이 막혀요. 서명된 버전을 준비하고 있어요.</p></li>
         <li><p>작업 표시줄 트레이에 아이콘이 생기면 동작 중이에요. 트레이 아이콘을 클릭하면 설정 창이 열려요. 거기서 <b>로그인할 때 실행</b>, 자동 변환, Enter로 바꾸기, 오타 교정을 고를 수 있어요.</p></li>
       </ol>
-      <p class="fine">한↔영 감지, Tab·Enter 교정, 자동 변환, 영어 오타 교정이 돼요. 새 버전이 나오면 알림이 뜨고, 클릭 한 번으로 설치하고 다시 실행해요(0.1.0-beta.4부터). AI, 선택해서 바꾸기, 다른 언어는 아직 없어요. 캐럿 위치를 알려 주지 않는 앱에서는 패널이 입력란 아래나 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.</p>
+      <p class="fine">한↔영 감지, Tab·Enter 교정, 자동 변환, 영어 오타 교정, 선택해서 바꾸기, 일본어 입력기의 あ↔A가 돼요. 새 버전이 나오면 알림이 뜨고, 클릭 한 번으로 설치하고 다시 실행해요(0.1.0-beta.4부터). AI와 다른 언어는 아직 없어요. 캐럿 위치를 알려 주지 않는 앱에서는 패널이 입력란 아래나 마우스 옆에 뜨고, 관리자 권한으로 실행한 창에서는 동작하지 않아요.</p>
       <p class="fine">지우려면 설정 창에서 <b>로그인할 때 실행</b>을 끄고 트레이 메뉴에서 <b>종료</b>한 뒤, 압축을 푼 폴더를 지우면 돼요. 진단 기록을 켰다면 <code>%LOCALAPPDATA%\SpaType</code> 폴더도 지워요.</p>
       <p class="fine">코드 서명: Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a> (지금 신청 중이에요). <a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">서명 정책 (Code signing policy)</a> · <a href="privacy.html">개인정보 처리방침</a></p>
       <p class="fine">문제가 있으면 <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub 이슈</a>로 알려 주세요. 설정 창에서 <b>진단 기록 남기기</b>를 켜고 다시 해 본 뒤, <b>기록 열기</b>로 나오는 파일을 첨부해 주세요. 입력한 내용은 기록되지 않아요.</p>
@@ -207,7 +212,7 @@
 <footer>
   <div class="wrap">
     <span>SpaType · <a href="https://github.com/henrynoowah/SpaType/blob/main/LICENSE">MIT License</a> · <a href="privacy.html">개인정보 처리방침</a> · <a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">Code signing policy</a></span>
-    <span><a href="en.html" hreflang="en" lang="en">English</a> · <b>한국어</b></span>
+    <span><a href="en.html" hreflang="en" lang="en">English</a> · <b>한국어</b> · <a href="ja.html" hreflang="ja" lang="ja">日本語</a></span>
   </div>
 </footer>
 <script>
