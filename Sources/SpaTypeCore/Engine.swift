@@ -185,6 +185,11 @@ public final class Engine {
     }
 
     public func backspace() {
+        // In Japanese, Backspace takes a whole kana (two or three keys): the word on screen can't be tracked by keys.
+        if lastSource?.kind == .japaneseRomaji {
+            reset()
+            return
+        }
         guard currentWord.isEmpty else {
             currentWord.removeLast()
             return
@@ -217,6 +222,12 @@ public final class Engine {
             primedTarget = nil
         }
         lastSource = current
+        // In Japanese, Space converts the word to kanji, and what it commits can't be read back: only the word
+        // still composing is judged (at a pause or live), and nothing carries over a space.
+        if current.kind == .japaneseRomaji, stroke.isSpace {
+            reset()
+            return nil
+        }
         guard stroke.isSpace else {
             currentWord.append(stroke)
             return nil
@@ -431,8 +442,9 @@ public final class Engine {
 
 
     func judgeWord(_ word: [KeyStroke], current: SourceDescriptor, alternatives: [SourceDescriptor]) -> Verdict {
-        // Japanese as the *current* source leaves marked text on screen; not supported in the MVP.
-        guard current.kind != .japaneseRomaji else { return .fine }
+        // ponytail: in Japanese, Shift types letters the IME doesn't read as romaji, so the delete count would be
+        // off; such words are skipped. Model the IME's Shift input to lift this.
+        if current.kind == .japaneseRomaji, word.contains(where: \.shift) { return .fine }
         if !afterIntendedWord, let target = slipTarget(word, current: current, alternatives: alternatives) {
             return .mismatch(target)
         }
