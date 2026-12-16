@@ -12,15 +12,15 @@ enum Typist {
         /// Inputs sent one key (a down…up group, Shift included) at a time, `gap` ms apart.
         case keys([INPUT], gap: DWORD)
         case pause(DWORD)
-        /// 한 (true) or 영 through the IME, or by pressing 한/영 when `useKey` or the IME can't be reached.
-        case hangul(Bool, useKey: Bool)
+        /// 한/あ (true) or 영/A through the IME, or by pressing 한/영 (半角/全角) when `useKey` or the IME can't be reached.
+        case native(Bool, useKey: Bool)
 
-        /// For logs and the self-test: "keys 12", "pause", "한", "영".
+        /// For logs and the self-test: "keys 12", "pause", "native", "direct".
         var summary: String {
             switch self {
             case .keys(let inputs, _): return "keys \(Typist.groups(inputs).count)"
             case .pause: return "pause"
-            case .hangul(let on, _): return on ? "한" : "영"
+            case .native(let on, _): return on ? "native" : "direct"
             }
         }
     }
@@ -90,10 +90,10 @@ enum Typist {
                 }
             case .pause(let milliseconds):
                 Sleep(milliseconds)
-            case .hangul(let on, let useKey):
+            case .native(let on, let useKey):
                 // Setting the mode is a sent message, so it lands before the keys that follow.
-                let key = useKey || !Focus.setHangulMode(on)
-                if key { send(press(Key.hangul)) }
+                let key = useKey || !Focus.setNativeMode(on)
+                if key { send(press(Focus.imeLanguage == "ja" ? Key.kanji : Key.hangul)) }
                 viaKey = key
             }
         }

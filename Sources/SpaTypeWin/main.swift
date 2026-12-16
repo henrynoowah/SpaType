@@ -1,4 +1,4 @@
-// SpaType for Windows: tray app. Notices text typed in the wrong 한/영 mode, shows the fix under the caret,
+// SpaType for Windows: tray app. Notices text typed in the wrong 한/영 (or Japanese あ/A) mode, shows the fix under the caret,
 // and Tab (or Enter, or 자동 변환) applies it. Settings live in a window of their own (Settings.swift).
 // Shares SpaTypeCore (the engine) with the Mac app.
 //
@@ -75,17 +75,39 @@ func selfTest(writingTo path: String) -> Int32 {
           && Controller.contradiction(reported: ko, typed: "h", before: "소", english: en, korean: ko) == nil)
     if let toKorean {
         let order = Controller.steps(for: toKorean, trailing: [], useKey: false).map(\.summary)
-        check("영→한: delete, type, then 한", order == ["keys \(toKorean.deleteCount)", "pause", "keys \(toKorean.replacement.utf16.count)", "pause", "한"],
+        check("영→한: delete, type, then 한", order == ["keys \(toKorean.deleteCount)", "pause", "keys \(toKorean.replacement.utf16.count)", "pause", "native"],
               order.joined(separator: ", "))
     }
     if let toEnglish {
         let order = Controller.steps(for: toEnglish, trailing: press(UInt16(Key.enter)), useKey: true).map(\.summary)
         check("한→영: 영 first, then delete and replay, Enter last",
-              order == ["영", "pause", "keys \(toEnglish.deleteCount + toEnglish.replay.count)", "keys 1"], order.joined(separator: ", "))
+              order == ["direct", "pause", "keys \(toEnglish.deleteCount + toEnglish.replay.count)", "keys 1"], order.joined(separator: ", "))
     }
     if let found = controller.engine.selectionSuggestion(for: KeyStroke.from(ascii: "dltkdgks"), from: controller.english, alternatives: controller.sources) {
         let order = Controller.steps(for: found.replacingSelection(replayingKeys: true), trailing: [], useKey: false).map(\.summary)
-        check("selection with 한 on: delete in 영, then 한, then replay", order == ["keys 1", "pause", "한", "pause", "keys 8"], order.joined(separator: ", "))
+        check("selection with 한 on: delete in 영, then 한, then replay", order == ["keys 1", "pause", "native", "pause", "keys 8"], order.joined(separator: ", "))
+    }
+    do {  // The Microsoft Japanese IME: あ/A in place of 한/영.
+        controller.native = controller.japanese
+        defer { controller.native = controller.korean }
+        let toJapanese = feed("arigatou ", current: controller.english)
+        check("A 'arigatou' → ありがとう", toJapanese?.target == controller.japanese && toJapanese?.preview == "ありがとう",
+              toJapanese?.preview ?? "nil")
+        if let toJapanese {
+            let order = Controller.steps(for: toJapanese, trailing: [], useKey: false).map(\.summary)
+            check("A→あ: delete, あ, then replay without the space (it would convert)",
+                  order == ["keys 9", "pause", "native", "pause", "keys 8"], order.joined(separator: ", "))
+        }
+        let engine = Engine(layoutRenderer: USRenderer(), judge: judge)
+        for stroke in KeyStroke.from(ascii: "hello") { _ = engine.type(stroke, current: controller.japanese, alternatives: controller.sources) }
+        let fromJapanese = engine.pauseSuggestion(current: controller.japanese, alternatives: controller.sources)
+        check("あ 'へっぉ' (paused) → hello", fromJapanese?.preview == "hello" && fromJapanese?.deleteCount == 3,
+              fromJapanese?.preview ?? "nil")
+        if let fromJapanese {
+            let order = Controller.steps(for: fromJapanese, trailing: [], useKey: false).map(\.summary)
+            check("あ→A: delete the composing kana, A, then replay", order == ["keys 3", "pause", "direct", "pause", "keys 5"],
+                  order.joined(separator: ", "))
+        }
     }
     check("Shift+G is one key for the typist", Typist.groups(press(0x47, shift: true) + press(0x48)).map(\.count) == [4, 2])
     for size in [16, 20, 24, 32] {

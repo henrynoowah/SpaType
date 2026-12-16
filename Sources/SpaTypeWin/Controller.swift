@@ -2,7 +2,7 @@ import Foundation
 import SpaTypeCore
 import WinSDK
 
-let version = "0.2.3"
+let version = "0.2.4"
 
 /// Created by main before the hooks are installed; the C callbacks below reach it through this global.
 let controller = Controller()
@@ -12,10 +12,17 @@ let controller = Controller()
 ///
 /// Windows differs from the Mac in one way that shapes all of this: Korean is one input source (Microsoft IME)
 /// with a 한/영 *mode*, not two sources. "Switching" sets that mode through the IME (pressing 한/영 only as a fallback).
+/// The Microsoft Japanese IME works the same way (あ/A), so it takes the place of Korean when it's the layout in use.
 final class Controller {
-    let english = SourceDescriptor(id: "en", language: "en", kind: .layout, displayName: "영")
     let korean = SourceDescriptor(id: "ko", language: "ko", kind: .korean2Set, displayName: "한")
-    var sources: [SourceDescriptor] { [english, korean] }
+    let japanese = SourceDescriptor(id: "ja", language: "ja", kind: .japaneseRomaji, displayName: "あ")
+    /// The IME's own mode: 한, or あ with the Japanese IME. Follows the foreground layout at the start of each word.
+    lazy var native: SourceDescriptor = korean
+    /// Its direct mode, named as the IME's indicator names it (영, or A for 半角英数).
+    var english: SourceDescriptor {
+        SourceDescriptor(id: "en", language: "en", kind: .layout, displayName: native == japanese ? "A" : "영")
+    }
+    var sources: [SourceDescriptor] { [english, native] }
 
     let judge = SpellJudge()
     private(set) lazy var engine = Engine(layoutRenderer: USRenderer(), judge: judge)
@@ -209,8 +216,13 @@ final class Controller {
         }
         if engine.currentWord.isEmpty {
             // A new word: read the mode now. It can't change mid-word without a key or click that resets anyway.
-            let mode = Focus.koreanLayout ? Focus.hangulMode() : nil
-            let source: SourceDescriptor? = mode == nil ? nil : staleActual ?? (mode == true ? korean : english)
+            let language = Focus.imeLanguage
+            if let language, language != native.language {
+                native = language == "ja" ? japanese : korean
+                staleActual = nil
+            }
+            let mode = language == nil ? nil : Focus.nativeMode()
+            let source: SourceDescriptor? = mode == nil ? nil : staleActual ?? (mode == true ? native : english)
             if source != current { Diagnostics.log("mode \(source?.displayName ?? "unknown") in \(Focus.exeName())") }
             current = source
         }
@@ -219,7 +231,8 @@ final class Controller {
         lineSource = current
         lineStrokes.append(stroke)
         judge(engine.type(stroke, current: current, alternatives: sources))
-        if staleActual == nil, verifyAgreements < 3, !correcting, let typed = stroke.ascii, typed.isLetter {
+        // ponytail: the before-caret check knows Hangul only; the Japanese IME's reading is trusted as is.
+        if native == korean, staleActual == nil, verifyAgreements < 3, !correcting, let typed = stroke.ascii, typed.isLetter {
             // Once the app has drawn the key, check it landed as the IME said it would.
             verifyTyped = typed
             verifyReported = current
@@ -430,7 +443,7 @@ final class Controller {
         engine.config.spellFix = Prefs.spellFix && judge.isAvailable
         guard let found = engine.selectionSuggestion(for: strokes, from: english, alternatives: sources) else { return }
         // With 한 already on, typed text would go through the IME: replay the keys there instead.
-        let suggestion = found.replacingSelection(replayingKeys: Focus.hangulMode() == true)
+        let suggestion = found.replacingSelection(replayingKeys: Focus.nativeMode() == true)
         present(suggestion, near: selected.box ?? Caret.result ?? mouse())
         selection = suggestion
         logOnce("suggesting for a selection in \(Focus.exeName())")
@@ -485,22 +498,28 @@ final class Controller {
     /// Korean IME swallowed the Backspaces.
     /// From 한: switch to 영 first (leaving 한 also commits the syllable being composed, where Backspace would only
     /// remove one jamo), then delete and replay the keys.
-    /// From 영 with keys to replay (selected text with 한 on): delete in 영, then switch to 한 and replay through the IME.
+    /// From 영 with keys to replay (selected text with 한 on, or into Japanese): delete in 영, then switch and replay
+    /// through the IME.
+    /// From あ: the kana are still composing, one Backspace each, and closing the IME would commit them: delete first,
+    /// then switch to A and replay.
     static func steps(for suggestion: Suggestion, trailing: [INPUT], useKey: Bool) -> [Typist.Step] {
         let deletes = Array(repeating: press(Key.back), count: suggestion.deleteCount).flatMap { $0 }
         var steps: [Typist.Step]
         if suggestion.typesText {
             steps = [.keys(deletes, gap: Typist.keyGap), .pause(Typist.phasePause),
                      .keys(typing(suggestion.replacement), gap: Typist.keyGap), .pause(Typist.phasePause),
-                     .hangul(true, useKey: useKey)]
+                     .native(true, useKey: useKey)]
             if !suggestion.tailReplay.isEmpty {
                 steps += [.pause(Typist.phasePause), .keys(presses(suggestion.tailReplay), gap: Typist.keyGap)]
             }
         } else if suggestion.from.kind == .layout {
-            steps = [.keys(deletes, gap: Typist.keyGap), .pause(Typist.phasePause), .hangul(true, useKey: useKey),
+            steps = [.keys(deletes, gap: Typist.keyGap), .pause(Typist.phasePause), .native(true, useKey: useKey),
+                     .pause(Typist.phasePause), .keys(presses(suggestion.replay), gap: Typist.keyGap)]
+        } else if suggestion.from.kind == .japaneseRomaji {
+            steps = [.keys(deletes, gap: Typist.keyGap), .pause(Typist.phasePause), .native(false, useKey: useKey),
                      .pause(Typist.phasePause), .keys(presses(suggestion.replay), gap: Typist.keyGap)]
         } else {
-            steps = [.hangul(false, useKey: useKey), .pause(Typist.phasePause),
+            steps = [.native(false, useKey: useKey), .pause(Typist.phasePause),
                      .keys(deletes + presses(suggestion.replay), gap: Typist.keyGap)]
         }
         if !trailing.isEmpty { steps.append(.keys(trailing, gap: Typist.keyGap)) }

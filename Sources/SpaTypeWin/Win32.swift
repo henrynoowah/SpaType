@@ -21,6 +21,8 @@ func rgb(_ r: UInt32, _ g: UInt32, _ b: UInt32) -> COLORREF { r | g << 8 | b << 
 
 enum Key {
     static let back: UInt16 = 0x08, tab: UInt16 = 0x09, enter: UInt32 = 0x0D, shift: UInt16 = 0x10, hangul: UInt16 = 0x15
+    /// VK_KANJI: 半角/全角 (Alt+` on US keyboards), the Microsoft Japanese IME's on/off.
+    static let kanji: UInt16 = 0x19
 
     /// dwExtraInfo on everything we send, so the hook skips only our own input. Keys injected by remappers
     /// (PowerToys turning Caps Lock into 한/영) still reach it.
@@ -122,10 +124,15 @@ enum Focus {
 
     static var window: HWND? { threadInfo()?.hwndFocus ?? GetForegroundWindow() }
 
-    /// The foreground app's keyboard layout is Korean (Microsoft IME 한/영 lives inside it).
-    static var koreanLayout: Bool {
+    /// The foreground app's IME, from its keyboard layout: "ko" (Microsoft IME, 한/영 lives inside it), "ja"
+    /// (Microsoft Japanese IME, あ/A), or nil for anything else.
+    static var imeLanguage: String? {
         let layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nil))
-        return UInt(bitPattern: layout) & 0xFFFF == 0x0412
+        switch UInt(bitPattern: layout) & 0xFFFF {
+        case 0x0412: return "ko"
+        case 0x0411: return "ja"
+        default: return nil
+        }
     }
 
     /// Loaded at runtime: the IMM module isn't linked by default.
@@ -135,12 +142,12 @@ enum Focus {
         return unsafeBitCast(proc, to: GetDefaultIMEWnd.self)
     }()
 
-    /// 한 (true) or 영 (false) in the focused window, or nil when it can't be read (elevated or frozen app, no IME).
+    /// 한/あ (true) or 영/A (false) in the focused window, or nil when it can't be read (elevated or frozen app, no IME).
     /// Asked through WM_IME_CONTROL, the usual cross-process way.
     /// ponytail: some TSF apps may misreport; the Mac app double-checks against the caret, add that if betas report it.
-    static func hangulMode() -> Bool? {
+    static func nativeMode() -> Bool? {
         guard let ime = imeWindow() else { return nil }
-        // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_HANGUL = 1)
+        // IMC_GETOPENSTATUS, IMC_GETCONVERSIONMODE (IME_CMODE_NATIVE = 1: 한글, or kana in Japanese)
         guard let open = control(ime, 0x5), let conversion = control(ime, 0x1) else { return nil }
         if open != lastReading.open || conversion != lastReading.conversion {
             lastReading = (open, conversion)  // raw, for reports where the IME's answer looks wrong
@@ -163,9 +170,15 @@ enum Focus {
     /// the user's remapper (PowerToys swapping 한/영 and Caps Lock would turn it into Caps Lock). Synchronous, so it
     /// lands before any SendInput sent after it. False when the IME can't be reached.
     /// 전자 (full-width) is always turned off on the way: SpaType never leaves English typing ｗｉｄｅ.
-    static func setHangulMode(_ on: Bool) -> Bool {
+    static func setNativeMode(_ on: Bool) -> Bool {
         // IMC_GETCONVERSIONMODE; anything past the defined flags is a bad reading: press 한/영 instead.
         guard let ime = imeWindow(), let conversion = control(ime, 0x1), conversion <= 0xFFFF else { return false }
+        if imeLanguage == "ja" {
+            // Microsoft Japanese IME: open is あ, closed is A (半角英数). Opened, it types hiragana: NATIVE | FULLSHAPE,
+            // not KATAKANA (0x2); the rest (romaji or kana typing) stays as the user set it.
+            guard control(ime, 0x6, on ? 1 : 0) != nil else { return false }  // IMC_SETOPENSTATUS
+            return !on || control(ime, 0x2, LPARAM(conversion & ~0x2 | 0x1 | fullShape)) != nil
+        }
         if on, control(ime, 0x6, 1) == nil { return false }  // IMC_SETOPENSTATUS
         let mode = (on ? conversion | 1 : conversion & ~1) & ~fullShape
         return control(ime, 0x2, LPARAM(mode)) != nil  // IMC_SETCONVERSIONMODE
