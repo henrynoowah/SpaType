@@ -460,11 +460,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The model is checking, or has checked exactly what's shown and changed nothing (fixed words show in green).
     private var aiNote: String? {
-        if aiFixRunning { return "AI 확인 중" }
+        if aiFixRunning { return L("AI 확인 중", "AIで確認中") }
         guard let fix = aiFix, fix.raw == fix.fixed, let base = engineSuggestion(),
               engine.finishingWord(base).replacement == fix.raw
         else { return nil }
-        return "AI 확인 완료"
+        return L("AI 확인 완료", "AIで確認済み")
     }
 
     private func refreshPanel() {
@@ -553,18 +553,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateStatusTitle() {
         let active = enabled && monitor.isRunning
         statusItem?.button?.appearsDisabled = !active
-        statusItem?.button?.toolTip = active ? "SpaType" : "SpaType (일시정지 또는 권한 필요)"
+        statusItem?.button?.toolTip = active ? "SpaType" : L("SpaType (일시정지 또는 권한 필요)", "SpaType（一時停止中または権限が必要）")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let toggle = NSMenuItem(title: enabled ? "감지 일시정지" : "감지 다시 시작", action: #selector(toggleEnabled), keyEquivalent: "")
+        let toggle = NSMenuItem(title: enabled ? L("감지 일시정지", "検出を一時停止") : L("감지 다시 시작", "検出を再開"), action: #selector(toggleEnabled), keyEquivalent: "")
         toggle.target = self
         menu.addItem(toggle)
         menu.addItem(.separator())
 
-        let header = NSMenuItem(title: "감지하는 입력 소스", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: L("감지하는 입력 소스", "検出する入力ソース"), action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         for source in catalog.sources {
@@ -573,36 +573,36 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item)
         }
         if catalog.sources.count < 2 {
-            let warn = NSMenuItem(title: "   지원되는 입력 소스가 2개 이상 필요해요", action: nil, keyEquivalent: "")
+            let warn = NSMenuItem(title: L("   지원되는 입력 소스가 2개 이상 필요해요", "   対応する入力ソースが2つ以上必要です"), action: nil, keyEquivalent: "")
             warn.isEnabled = false
             menu.addItem(warn)
         }
         menu.addItem(.separator())
 
         if !AXIsProcessTrusted() || !monitor.isRunning {
-            let permission = NSMenuItem(title: "손쉬운 사용 권한 필요 — 설정 열기…", action: #selector(openPrivacySettings), keyEquivalent: "")
+            let permission = NSMenuItem(title: L("손쉬운 사용 권한 필요 — 설정 열기…", "アクセシビリティの許可が必要 — 設定を開く…"), action: #selector(openPrivacySettings), keyEquivalent: "")
             permission.target = self
             menu.addItem(permission)
             menu.addItem(.separator())
         }
 
-        let settings = NSMenuItem(title: "설정…", action: #selector(openSettings), keyEquivalent: ",")
+        let settings = NSMenuItem(title: L("설정…", "設定…"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
 
         let update: NSMenuItem
         if updater.isInstalling {
-            update = NSMenuItem(title: "업데이트 설치 중…", action: nil, keyEquivalent: "")
+            update = NSMenuItem(title: L("업데이트 설치 중…", "アップデートをインストール中…"), action: nil, keyEquivalent: "")
             update.isEnabled = false
         } else if let release = updater.available {
-            update = NSMenuItem(title: "SpaType \(release.version) 설치…", action: #selector(installUpdate), keyEquivalent: "")
+            update = NSMenuItem(title: L("SpaType \(release.version) 설치…", "SpaType \(release.version)をインストール…"), action: #selector(installUpdate), keyEquivalent: "")
         } else {
-            update = NSMenuItem(title: "업데이트 확인 (현재 \(updater.currentVersion))", action: #selector(checkForUpdate), keyEquivalent: "")
+            update = NSMenuItem(title: L("업데이트 확인 (현재 \(updater.currentVersion))", "アップデートを確認（現在 \(updater.currentVersion)）"), action: #selector(checkForUpdate), keyEquivalent: "")
         }
         update.target = self
         menu.addItem(update)
 
-        let quit = NSMenuItem(title: "SpaType 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L("SpaType 종료", "SpaTypeを終了"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 
@@ -622,7 +622,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if release != nil {
                 self?.installUpdate()
             } else {
-                Self.alert("최신 버전이에요", "SpaType \(self?.updater.currentVersion ?? "") 을(를) 쓰고 있어요.")
+                Self.alert(L("최신 버전이에요", "最新バージョンです"), L("SpaType \(self?.updater.currentVersion ?? "") 을(를) 쓰고 있어요.", "SpaType \(self?.updater.currentVersion ?? "")を使用しています。"))
             }
         }
     }
@@ -631,15 +631,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let release = updater.available else { return }
         NSApp.activate(ignoringOtherApps: true)
         let confirm = NSAlert()
-        confirm.messageText = "SpaType \(release.version) 설치"
-        confirm.informativeText = "새 버전을 받아 설치하고 다시 실행해요."
-        confirm.addButton(withTitle: "설치")
-        confirm.addButton(withTitle: "릴리즈 노트 보기")
-        confirm.addButton(withTitle: "취소")
+        confirm.messageText = L("SpaType \(release.version) 설치", "SpaType \(release.version)をインストール")
+        confirm.informativeText = L("새 버전을 받아 설치하고 다시 실행해요.", "新しいバージョンをダウンロードしてインストールし、再起動します。")
+        confirm.addButton(withTitle: L("설치", "インストール"))
+        confirm.addButton(withTitle: L("릴리즈 노트 보기", "リリースノートを表示"))
+        confirm.addButton(withTitle: L("취소", "キャンセル"))
         switch confirm.runModal() {
         case .alertFirstButtonReturn:
             updater.install(release) { error in
-                if Self.alert("업데이트하지 못했어요", error.localizedDescription, extra: "릴리즈 페이지 열기") {
+                if Self.alert(L("업데이트하지 못했어요", "アップデートできませんでした"), error.localizedDescription, extra: L("릴리즈 페이지 열기", "リリースページを開く")) {
                     NSWorkspace.shared.open(release.pageURL)
                 }
             }
@@ -657,7 +657,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        alert.addButton(withTitle: "확인")
+        alert.addButton(withTitle: L("확인", "OK"))
         if let extra { alert.addButton(withTitle: extra) }
         return alert.runModal() == .alertSecondButtonReturn
     }

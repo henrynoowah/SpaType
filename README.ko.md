@@ -6,13 +6,13 @@
 
 <p align="center">입력 소스를 잘못 두고 친 글자를 알아채서, 원래 치려던 언어로 다시 쳐주는 macOS 메뉴바 앱</p>
 
-<p align="center"><a href="https://henrynoowah.github.io/SpaType/">웹사이트</a> · <a href="README.md">English</a> · <b>한국어</b></p>
+<p align="center"><a href="https://henrynoowah.github.io/SpaType/">웹사이트</a> · <a href="README.md">English</a> · <b>한국어</b> · <a href="README.ja.md">日本語</a></p>
 
 > 이름은 한글 사용자가 가장 많이 내는 오타에서 왔어요. "넴"을 영어 자판으로 치면 `spa`.
 
 `gksrmffh rkqwkrl` → **한글로 갑자기**. 잘못 친 글자를 감지하면 caret 옆에 바로잡은 결과를 띄우고, **Tab**을 누르면 지우고 → 입력 소스를 바꾸고 → 같은 키를 다시 쳐줘요.
 
-한영만 다루는 게 아니라, 시스템에 켜둔 입력 소스끼리라면 어떤 조합이든 감지해요 (en↔ko, en→ja, en↔ru, en↔el …).
+한영만 다루는 게 아니라, 시스템에 켜둔 입력 소스끼리라면 어떤 조합이든 감지해요 (en↔ko, en↔ja, en↔ru, en↔el …).
 
 ## 기능
 

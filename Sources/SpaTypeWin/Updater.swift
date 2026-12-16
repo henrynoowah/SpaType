@@ -81,7 +81,7 @@ enum Updater {
         let url = "https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30&_=\(Int(Date().timeIntervalSince1970))"
         guard fetch(url, to: file.path), let data = try? Data(contentsOf: file),
               let releases = try? JSONDecoder().decode([Payload].self, from: data)
-        else { return (nil, "GitHub에 연결하지 못했어요.") }
+        else { return (nil, L("GitHub에 연결하지 못했어요.", "GitHub に接続できませんでした。")) }
         // The newest by version, not the first listed: GitHub's list isn't in release order (beta.9 came before beta.10).
         let candidates: [Release] = releases.compactMap { release in
             guard !release.draft, release.tag_name.hasPrefix("windows-v"),
@@ -106,9 +106,9 @@ enum Updater {
     /// Asks, then installs and restarts.
     static func promptInstall() {
         guard let release = available, !isInstalling else { return }
-        let text = "SpaType \(release.version)을(를) 받아 설치하고 다시 실행해요.\n지금은 \(version)이에요."
+        let text = L("SpaType \(release.version)을(를) 받아 설치하고 다시 실행해요.\n지금은 \(version)이에요.", "SpaType \(release.version) をダウンロードしてインストールし、再起動します。\n現在のバージョンは \(version) です。")
         // MB_OKCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST
-        guard MessageBoxW(nil, wide(text), wide("SpaType 업데이트"), UINT(0x1 | 0x40 | 0x1_0000 | 0x4_0000)) == 1 else { return }  // IDOK
+        guard MessageBoxW(nil, wide(text), wide(L("SpaType 업데이트", "SpaType の更新")), UINT(0x1 | 0x40 | 0x1_0000 | 0x4_0000)) == 1 else { return }  // IDOK
         install(release)
     }
 
@@ -116,8 +116,8 @@ enum Updater {
         isInstalling = true
         // The download takes a while (25 MB or so) and nothing else shows it: say so now.
         let megabytes = release.size > 0 ? " (\(max(1, release.size / 1_000_000)) MB)" : ""
-        Tray.notify("SpaType \(release.version) 받는 중\(megabytes)", "다 받으면 알아서 다시 실행해요. 그동안 SpaType은 그대로 쓸 수 있어요.")
-        Tray.setTip("SpaType \(version) · \(release.version) 받는 중…")
+        Tray.notify(L("SpaType \(release.version) 받는 중\(megabytes)", "SpaType \(release.version) をダウンロード中\(megabytes)"), L("다 받으면 알아서 다시 실행해요. 그동안 SpaType은 그대로 쓸 수 있어요.", "ダウンロードが終わると自動的に再起動します。その間も SpaType はそのまま使用できます。"))
+        Tray.setTip(L("SpaType \(version) · \(release.version) 받는 중…", "SpaType \(version) · \(release.version) をダウンロード中…"))
         SettingsWindow.refresh()
         Diagnostics.log("installing \(release.version)")
         Thread {
@@ -135,16 +135,16 @@ enum Updater {
         let work = manager.temporaryDirectory.appendingPathComponent("SpaType-update-\(release.version)")
         defer { try? manager.removeItem(at: work) }
         try? manager.removeItem(at: work)
-        guard (try? manager.createDirectory(at: work, withIntermediateDirectories: true)) != nil else { return "임시 폴더를 만들지 못했어요." }
+        guard (try? manager.createDirectory(at: work, withIntermediateDirectories: true)) != nil else { return L("임시 폴더를 만들지 못했어요.", "一時フォルダーを作成できませんでした。") }
         let zip = work.appendingPathComponent("update.zip")
-        guard fetch(release.zipURL, to: zip.path) else { return "새 버전을 받지 못했어요." }
+        guard fetch(release.zipURL, to: zip.path) else { return L("새 버전을 받지 못했어요.", "新しいバージョンをダウンロードできませんでした。") }
         Diagnostics.log("downloaded \(release.version)")
         let tar = (ProcessInfo.processInfo.environment["SystemRoot"] ?? "C:\\Windows") + "\\System32\\tar.exe"
-        guard run("\"\(tar)\" -xf \"\(zip.path)\" -C \"\(work.path)\"") else { return "압축을 풀지 못했어요." }
+        guard run("\"\(tar)\" -xf \"\(zip.path)\" -C \"\(work.path)\"") else { return L("압축을 풀지 못했어요.", "ファイルを展開できませんでした。") }
         let source = work.appendingPathComponent("SpaTypeWin")
         guard manager.fileExists(atPath: source.appendingPathComponent("SpaTypeWin.exe").path),
               let names = try? manager.contentsOfDirectory(atPath: source.path)
-        else { return "받은 파일에 SpaTypeWin.exe가 없어요." }
+        else { return L("받은 파일에 SpaTypeWin.exe가 없어요.", "ダウンロードしたファイルに SpaTypeWin.exe が含まれていません。") }
         if let error = swap(names, from: source.path, into: App.folder) { return error }
         Diagnostics.log("swapped \(names.count) files in \(App.folder)")
         return nil
@@ -166,14 +166,14 @@ enum Updater {
                 let code = GetLastError()
                 rollBack()
                 return code == 5  // ERROR_ACCESS_DENIED
-                    ? "이 폴더에 쓸 수 없어요: \(folder)\nSpaType 폴더를 문서나 바탕 화면처럼 쓸 수 있는 곳으로 옮겨 주세요."
-                    : "\(name)을(를) 바꾸지 못했어요 (오류 \(code))."
+                    ? L("이 폴더에 쓸 수 없어요: \(folder)\nSpaType 폴더를 문서나 바탕 화면처럼 쓸 수 있는 곳으로 옮겨 주세요.", "このフォルダーに書き込めません: \(folder)\nSpaType フォルダーを、ドキュメントやデスクトップなど書き込み可能な場所に移動してください。")
+                    : L("\(name)을(를) 바꾸지 못했어요 (오류 \(code)).", "\(name) を置き換えられませんでした (エラー \(code))。")
             }
             if !MoveFileExW(wide(source + "\\" + name), wide(target), replace | copyAllowed) {
                 let code = GetLastError()
                 if existed { MoveFileExW(wide(backup), wide(target), replace) }
                 rollBack()
-                return "\(name)을(를) 옮기지 못했어요 (오류 \(code))."
+                return L("\(name)을(를) 옮기지 못했어요 (오류 \(code)).", "\(name) を移動できませんでした (エラー \(code))。")
             }
             done.append((target, existed ? backup : nil))
         }
@@ -196,8 +196,8 @@ enum Updater {
             available = nil
             Tray.setTip("SpaType \(version)")
             Tray.refreshIcon()
-            let text = "새 버전은 설치했지만 다시 실행하지 못했어요 (오류 \(code)).\nSpaType을 종료한 뒤 SpaTypeWin.exe를 다시 실행해 주세요."
-            MessageBoxW(nil, wide(text), wide("SpaType 업데이트"), UINT(0x30 | 0x1_0000))  // MB_ICONWARNING, MB_SETFOREGROUND
+            let text = L("새 버전은 설치했지만 다시 실행하지 못했어요 (오류 \(code)).\nSpaType을 종료한 뒤 SpaTypeWin.exe를 다시 실행해 주세요.", "新しいバージョンをインストールしましたが、再起動できませんでした (エラー \(code))。\nSpaType を終了してから、SpaTypeWin.exe をもう一度実行してください。")
+            MessageBoxW(nil, wide(text), wide(L("SpaType 업데이트", "SpaType の更新")), UINT(0x30 | 0x1_0000))  // MB_ICONWARNING, MB_SETFOREGROUND
             SettingsWindow.refresh()
             return
         }
@@ -230,7 +230,7 @@ enum Updater {
             let asked = userAsked
             userAsked = false
             available = release
-            Tray.setTip(release.map { "SpaType \(version) · \($0.version) 업데이트 있음" } ?? "SpaType \(version)")
+            Tray.setTip(release.map { L("SpaType \(version) · \($0.version) 업데이트 있음", "SpaType \(version) · 更新あり (\($0.version))") } ?? "SpaType \(version)")
             Tray.refreshIcon()  // the dot, as on the Mac
             if let release {
                 Diagnostics.log("update \(release.version) available")
@@ -238,18 +238,18 @@ enum Updater {
                     promptInstall()
                 } else if announced != release.version {
                     announced = release.version
-                    Tray.notify("SpaType \(release.version)이(가) 나왔어요", "클릭하면 설치하고 다시 실행해요.", onClick: promptInstall)
+                    Tray.notify(L("SpaType \(release.version)이(가) 나왔어요", "SpaType \(release.version) が公開されました"), L("클릭하면 설치하고 다시 실행해요.", "クリックするとインストールして再起動します。"), onClick: promptInstall)
                 }
             } else if asked {
-                let text = error ?? "SpaType \(version)이 최신 버전이에요."
-                MessageBoxW(nil, wide(text), wide("SpaType 업데이트"), UINT((error == nil ? 0x40 : 0x30) | 0x1_0000))  // MB_ICONINFORMATION / MB_ICONWARNING, MB_SETFOREGROUND
+                let text = error ?? L("SpaType \(version)이 최신 버전이에요.", "SpaType \(version) は最新バージョンです。")
+                MessageBoxW(nil, wide(text), wide(L("SpaType 업데이트", "SpaType の更新")), UINT((error == nil ? 0x40 : 0x30) | 0x1_0000))  // MB_ICONINFORMATION / MB_ICONWARNING, MB_SETFOREGROUND
             }
         case .installFailed:
             isInstalling = false
-            let text = (error ?? "알 수 없는 오류예요.") + "\n\n릴리스 페이지에서 직접 받을까요?"
+            let text = (error ?? L("알 수 없는 오류예요.", "不明なエラーです。")) + L("\n\n릴리스 페이지에서 직접 받을까요?", "\n\nリリース ページから直接ダウンロードしますか?")
             Diagnostics.log("update failed: \(error ?? "")")
             // MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND
-            if MessageBoxW(nil, wide(text), wide("업데이트하지 못했어요"), UINT(0x4 | 0x30 | 0x1_0000)) == 6 {  // IDYES
+            if MessageBoxW(nil, wide(text), wide(L("업데이트하지 못했어요", "更新できませんでした")), UINT(0x4 | 0x30 | 0x1_0000)) == 6 {  // IDYES
                 Tray.open(release?.pageURL ?? releasesPage)
             }
         case .installed:

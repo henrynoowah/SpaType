@@ -27,6 +27,7 @@
   <Resources>
     <Resource Language="ko-KR" />
     <Resource Language="en-US" />
+    <Resource Language="ja-JP" />
   </Resources>
 
   <Applications>

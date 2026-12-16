@@ -6,7 +6,7 @@ final class SuggestionPanel {
     private let panel: NSPanel
     private let routeLabel = NSTextField(labelWithString: "")
     private let previewLabel = NSTextField(labelWithString: "")
-    private let hintLabel = NSTextField(labelWithString: "Tab 바꾸기 · 계속 입력하면 무시")
+    private let hintLabel = NSTextField(labelWithString: L("Tab 바꾸기 · 계속 입력하면 무시", "Tabで置き換え · 入力を続けると無視"))
 
     init() {
         panel = NSPanel(
@@ -64,11 +64,11 @@ final class SuggestionPanel {
     func show(_ suggestion: Suggestion, near caret: NSRect?, aiNote: String? = nil) {
         let fixed = suggestion.fixedWordIndices
         var route = "\(suggestion.from.displayName) → \(suggestion.target.displayName)"
-        if !fixed.isEmpty { route += " · 오타 \(fixed.count)개 고침" }
+        if !fixed.isEmpty { route += L(" · 오타 \(fixed.count)개 고침", " · タイプミス\(fixed.count)件を修正") }
         if let aiNote { route += " · \(aiNote)" }
         routeLabel.stringValue = route
         previewLabel.attributedStringValue = Self.highlighting(fixed, in: suggestion.preview, font: previewLabel.font!)
-        hintLabel.stringValue = Prefs.enterAccepts ? "Tab·Enter 바꾸기 · 계속 입력하면 무시" : "Tab 바꾸기 · 계속 입력하면 무시"
+        hintLabel.stringValue = Prefs.enterAccepts ? L("Tab·Enter 바꾸기 · 계속 입력하면 무시", "Tab・Enterで置き換え · 入力を続けると無視") : L("Tab 바꾸기 · 계속 입력하면 무시", "Tabで置き換え · 入力を続けると無視")
 
         guard let content = panel.contentView else { return }
         content.layoutSubtreeIfNeeded()

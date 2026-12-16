@@ -13,10 +13,10 @@ enum TypoFix: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .off: return "끄기"
-        case .spell: return "맞춤법 검사기"
+        case .off: return L("끄기", "オフ")
+        case .spell: return L("맞춤법 검사기", "スペルチェッカー")
         case .ai: return "AI"
-        case .both: return "둘 다"
+        case .both: return L("둘 다", "両方")
         }
     }
 }
@@ -83,10 +83,10 @@ struct SettingsView: View {
 
     private var typoCaption: String {
         switch TypoFix(rawValue: typoFix) ?? .defaultValue {
-        case .off: return "다시 친 글자 그대로 바꿔요."
-        case .spell: return "macOS 맞춤법 검사기로 오타도 바로 고쳐요. 영어는 잘 잡고, 한국어는 일부만 잡아요."
-        case .ai: return "입력을 잠깐 멈추면 기기 안의 Apple 모델이 오타를 고쳐요. 한국어도 잘 잡지만 1초쯤 걸려요."
-        case .both: return "맞춤법 검사기로 바로 고치고, 잠깐 멈추면 Apple 모델이 한 번 더 고쳐요."
+        case .off: return L("다시 친 글자 그대로 바꿔요.", "打ち直した文字をそのまま置き換えます。")
+        case .spell: return L("macOS 맞춤법 검사기로 오타도 바로 고쳐요. 영어는 잘 잡고, 한국어는 일부만 잡아요.", "macOSのスペルチェッカーでタイプミスもすぐに直します。英語はよく直せますが、韓国語は一部のみです。")
+        case .ai: return L("입력을 잠깐 멈추면 기기 안의 Apple 모델이 오타를 고쳐요. 한국어도 잘 잡지만 1초쯤 걸려요.", "入力を少し止めると、デバイス上のAppleのモデルがタイプミスを直します。韓国語もよく直せますが、1秒ほどかかります。")
+        case .both: return L("맞춤법 검사기로 바로 고치고, 잠깐 멈추면 Apple 모델이 한 번 더 고쳐요.", "スペルチェッカーですぐに直し、少し止めるとAppleのモデルがもう一度直します。")
         }
     }
 
@@ -96,42 +96,42 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    row("자동 변환", caption) {
+                    row(L("자동 변환", "自動変換"), caption) {
                         Picker("", selection: $level) {
                             ForEach(AutoConvert.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                         }
                     }
-                    row("Enter로도 바꾸기", "제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.") {
+                    row(L("Enter로도 바꾸기", "Enterでも置き換え"), L("제안이 떠 있을 때 Enter를 누르면 바꾼 뒤 Enter를 입력해요. 채팅은 고쳐진 문장이 전송돼요.", "候補が表示されているときにEnterを押すと、置き換えてからEnterを入力します。チャットでは修正後の文が送信されます。")) {
                         Toggle("", isOn: $enterAccepts).toggleStyle(.switch)
                     }
                 }
                 Section {
-                    row("오타 교정", typoCaption) {
+                    row(L("오타 교정", "タイプミスの修正"), typoCaption) {
                         Picker("", selection: $typoFix) {
                             ForEach(TypoFix.allCases.filter { AIJudge.isAvailable || !$0.usesAI }, id: \.rawValue) {
                                 Text($0.title).tag($0.rawValue)
                             }
                         }
                     }
-                    row("교정 대기 시간", "입력을 이만큼 멈추면 치던 단어까지 고치고, AI에게 물어봐요.") {
+                    row(L("교정 대기 시간", "修正までの待ち時間"), L("입력을 이만큼 멈추면 치던 단어까지 고치고, AI에게 물어봐요.", "入力がこの時間止まると、入力中の単語まで直してAIに確認します。")) {
                     HStack(spacing: 6) {
-                        Text(String(format: "%.1f초", typoFixDelay)).monospacedDigit()
+                        Text(String(format: L("%.1f초", "%.1f秒"), typoFixDelay)).monospacedDigit()
                         Stepper("", value: $typoFixDelay, in: Prefs.typoFixDelayRange, step: 0.1)
                     }
                 }
                 .disabled(typoFix == TypoFix.off.rawValue)
-                row("AI 문맥 판정", AIJudge.isAvailable
-                        ? "감지가 안 된 문장을 잠깐 멈췄을 때 기기 안의 Apple 모델로 한 번 더 확인해요. 내용은 기기 밖으로 나가지 않아요."
-                        : "이 Mac에선 쓸 수 없어요: \(AIJudge.unavailableReason)") {
+                row(L("AI 문맥 판정", "AIによる文脈判定"), AIJudge.isAvailable
+                        ? L("감지가 안 된 문장을 잠깐 멈췄을 때 기기 안의 Apple 모델로 한 번 더 확인해요. 내용은 기기 밖으로 나가지 않아요.", "検出されなかった文も、入力を少し止めたときにデバイス上のAppleのモデルでもう一度確認します。内容がデバイスの外に送信されることはありません。")
+                        : L("이 Mac에선 쓸 수 없어요: \(AIJudge.unavailableReason)", "このMacでは使用できません: \(AIJudge.unavailableReason)")) {
                         Toggle("", isOn: $aiJudge).toggleStyle(.switch).disabled(!AIJudge.isAvailable)
                     }
                 }
                 Section {
-                    row("빠른 한/영 전환", "누르는 즉시 입력 소스를 바꿔서, 바꾼 직후 첫 글자가 씹히지 않아요. 고른 키는 원래 기능 대신 한/영 전환에만 쓰여요.", beta: true) {
+                    row(L("빠른 한/영 전환", "入力ソースの高速切り替え"), L("누르는 즉시 입력 소스를 바꿔서, 바꾼 직후 첫 글자가 씹히지 않아요. 고른 키는 원래 기능 대신 한/영 전환에만 쓰여요.", "キーを押した瞬間に入力ソースを切り替えるので、切り替え直後の最初の文字が抜けません。選んだキーは本来の機能の代わりに入力ソースの切り替えにのみ使われます。"), beta: true) {
                         Toggle("", isOn: $fastSwitch).toggleStyle(.switch)
                     }
                     if fastSwitch {
-                        row("전환 키", "macOS의 '이전 입력 소스 선택' 단축키를 대신 눌러요.") {
+                        row(L("전환 키", "切り替えキー"), L("macOS의 '이전 입력 소스 선택' 단축키를 대신 눌러요.", "macOSの「前の入力ソースを選択」ショートカットを代わりに押します。")) {
                             Picker("", selection: $fastSwitchTrigger) {
                                 ForEach(FastSwitchKey.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
                             }
@@ -141,7 +141,7 @@ struct SettingsView: View {
                 .onChange(of: fastSwitch) { _ in FastSwitch.apply(Prefs.fastSwitch) }
                 .onChange(of: fastSwitchTrigger) { _ in FastSwitch.apply(Prefs.fastSwitch) }
                 Section {
-                    row("진단 기록 남기기", "AI 오타 확인 결과와 걸린 시간을 이 Mac의 시스템 로그에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.") {
+                    row(L("진단 기록 남기기", "診断ログを記録"), L("AI 오타 확인 결과와 걸린 시간을 이 Mac의 시스템 로그에 남겨요. 입력한 글자는 남지 않고, 기기 밖으로 나가지 않아요.", "AIによるタイプミス確認の結果と所要時間を、このMacのシステムログに記録します。入力した文字は記録されず、デバイスの外に送信されることもありません。")) {
                         Toggle("", isOn: $diagnosticLog).toggleStyle(.switch)
                     }
                 }
@@ -151,7 +151,7 @@ struct SettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("기본값으로 초기화") {
+                Button(L("기본값으로 초기화", "デフォルトに戻す")) {
                     // Every SpaType preference; registered defaults take over again.
                     Prefs.all.forEach(UserDefaults.standard.removeObject(forKey:))
                     level = AutoConvert.defaultValue.rawValue
@@ -178,7 +178,7 @@ struct SettingsView: View {
                 HStack(spacing: 6) {
                     Text(title)
                     if beta {
-                        Text("베타").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        Text(L("베타", "ベータ")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .background(Capsule().fill(.orange.opacity(0.15)))
                     }
@@ -197,7 +197,7 @@ enum SettingsWindow {
     static func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            window.title = "SpaType 설정"
+            window.title = L("SpaType 설정", "SpaType設定")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()

@@ -1,6 +1,6 @@
 # Microsoft Store listing
 
-Copy into Partner Center (Store listings → Korean, English). Upload the `.msix` from the `SpaType-msix` artifact of the
+Copy into Partner Center (Store listings → Korean, English, Japanese). Upload the `.msix` from the `SpaType-msix` artifact of the
 Windows workflow, built with the repository variables `MSIX_IDENTITY_NAME`, `MSIX_PUBLISHER` and
 `MSIX_PUBLISHER_DISPLAY_NAME` set to the values on Partner Center → Product identity.
 
@@ -25,7 +25,7 @@ Windows workflow, built with the repository variables `MSIX_IDENTITY_NAME`, `MSI
 - 기기 안에서만 동작해요: 입력한 내용은 메모리에서만 보고, 저장하거나 보내지 않아요.
 - 비밀번호 칸, 터미널, 코드 에디터, 비밀번호 관리자에서는 동작하지 않아요.
 
-Microsoft 한국어 입력기(IME)용이에요. macOS 버전도 있어요.
+Microsoft 한국어 입력기(IME)와 Microsoft 일본어 입력기(IME, 로마자 입력)에서 동작해요. macOS 버전도 있어요.
 
 **기능 (Product features):**
 - 한/영 잘못 친 글 실시간 감지
@@ -51,7 +51,7 @@ Typed Korean with the keyboard still in English and got `gksrmffh rkqwkrl`? SpaT
 - On-device: keystrokes are only held in memory and are never stored or sent.
 - Does nothing in password fields, terminals, code editors or password managers.
 
-For the Microsoft Korean IME. There's also a macOS version.
+For the Microsoft Korean IME and the Microsoft Japanese IME (romaji typing). There's also a macOS version.
 
 **Product features:**
 - Live detection of text typed in the wrong 한/영 mode
@@ -60,7 +60,33 @@ For the Microsoft Korean IME. There's also a macOS version.
 - Suggestion panel that never takes focus
 - Nothing you type is stored or sent (on-device)
 
-**Search terms:** Korean, Hangul, IME, keyboard, typo, input method, productivity
+**Search terms:** Korean, Hangul, Japanese, IME, keyboard, typo, input method, productivity
+
+## 日本語
+
+**製品名:** SpaType
+
+**短い説明:** 入力モード（あ/A）を間違えて打った文字に気づいて、Tab ひとつで意図した言語に打ち直します。
+
+**説明:**
+
+英語入力のまま打ってしまい、`arigatou` になっていませんか？ SpaType がカーソルのそばに「ありがとう」を表示し、Tab を押すと打った文字を消して IME を あ に切り替え、同じキーを打ち直します。ひらがなは未確定のまま残るので、いつもどおりスペースで変換、Enter で確定できます。逆に、あ のまま打った英語（へっぉ → hello）も、入力中の単語なら直せます。
+
+- 打っているうちに気づきます：スペースや少し手を止めたときに判定し、候補を表示します。
+- じゃまをしません：フォーカスを奪わない小さなパネルで、Tab を横取りするのはパネルが出ているときだけです。
+- デバイスの中だけで動きます：入力した内容はメモリ上で見るだけで、保存も送信もしません。
+- パスワード欄、ターミナル、コードエディタ、パスワードマネージャでは動作しません。
+
+Microsoft IME（日本語、ローマ字入力）と Microsoft 韓国語 IME に対応しています。macOS 版もあります。
+
+**製品の機能 (Product features):**
+- 入力モード（あ/A、한/영）を間違えて打った文字をリアルタイムで検出
+- Tab ひとつで消して打ち直し、IME のモードも切り替え
+- かな漢字変換はいつもの IME がそのまま担当
+- フォーカスを奪わない候補パネル
+- 入力した内容を保存・送信しない（オンデバイス）
+
+**検索語句:** 日本語入力, 入力モード, 英数, ローマ字, 誤入力, IME, キーボード, 生産性
 
 ## Screenshots (needed)
 
@@ -68,7 +94,7 @@ At least one, 1366×768 or larger, from Windows: the suggestion panel under the 
 
 ## Notes for certification
 
-SpaType is a typing assistant for the Microsoft Korean IME. To notice text typed in the wrong 한/영 mode it uses a
+SpaType is a typing assistant for the Microsoft Korean and Japanese IMEs. To notice text typed in the wrong 한/영 (あ/A) mode it uses a
 low-level keyboard hook (WH_KEYBOARD_LL) and reads the IME mode (WM_IME_CONTROL). Keystrokes of the current line are kept
 in memory only, never written to disk or sent; the app makes no network requests. It intercepts only the Tab key, and
 only while its suggestion panel is showing. When Tab is pressed it applies the fix with SendInput (Backspace, the

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaType — 入力モードの切り替え忘れを Tab ひとつで直す | macOS・Windows</title>
+<meta name="description" content="英語入力のまま打った arigatou はありがとうに、日本語入力のまま打った「へっぉ」は hello に。入力ソースを間違えて打った文字に気づき、Tab ひとつで意図した言語に打ち直す無料のオープンソースアプリ。macOS のメニューバーアプリと Windows のトレイアプリ。">
+<link rel="canonical" href="https://henrynoowah.github.io/SpaType/ja.html">
+<link rel="alternate" hreflang="ko" href="https://henrynoowah.github.io/SpaType/">
+<link rel="alternate" hreflang="en" href="https://henrynoowah.github.io/SpaType/en.html">
+<link rel="alternate" hreflang="ja" href="https://henrynoowah.github.io/SpaType/ja.html">
+<link rel="alternate" hreflang="x-default" href="https://henrynoowah.github.io/SpaType/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SpaType">
+<meta property="og:url" content="https://henrynoowah.github.io/SpaType/ja.html">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="SpaType — 打ち直し不要。Tab を押すだけ。">
+<meta property="og:description" content="arigatou → ありがとう。入力モードを間違えて打った文字を Tab ひとつで直す無料アプリ（macOS・Windows）。">
+<meta property="og:image" content="https://henrynoowah.github.io/SpaType/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SpaType の紹介画像：英語配列のまま打った gksrmffh rkqwkrl の下に 한글로 갑자기 という候補が表示され、Tab で置き換わる様子（韓国語の例）">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="SpaType の紹介画像：英語配列のまま打った gksrmffh rkqwkrl の下に 한글로 갑자기 という候補が表示され、Tab で置き換わる様子（韓国語の例）">
+<meta name="theme-color" content="#e9e9ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="AppIcon.png">
+<link rel="apple-touch-icon" href="AppIcon.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://henrynoowah.github.io/SpaType/#app",
+   "name": "SpaType",
+   "url": "https://henrynoowah.github.io/SpaType/ja.html",
+   "description": "英語入力のまま打った arigatou はありがとうに、日本語入力のまま打った「へっぉ」は hello に。入力ソースを間違えて打った文字に気づき、Tab ひとつで意図した言語に打ち直す無料のオープンソースアプリ。macOS のメニューバーアプリと Windows のトレイアプリ。",
+   "applicationCategory": "UtilitiesApplication",
+   "operatingSystem": "macOS 13+, Windows 10+",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "isAccessibleForFree": true,
+   "downloadUrl": "https://github.com/henrynoowah/SpaType/releases",
+   "license": "https://github.com/henrynoowah/SpaType/blob/main/LICENSE",
+   "image": "https://henrynoowah.github.io/SpaType/AppIcon.png",
+   "screenshot": [
+    "https://henrynoowah.github.io/SpaType/shot-typed.png",
+    "https://henrynoowah.github.io/SpaType/shot-detect.png",
+    "https://henrynoowah.github.io/SpaType/shot-typo.png"
+   ],
+   "featureList": [
+    "入力ソースを間違えて打った文字をリアルタイムで検出",
+    "英語入力のまま打ったローマ字を日本語に (arigatou → ありがとう)",
+    "日本語入力のまま打った英語を英語に (へっぉ → hello)",
+    "文単位で修正",
+    "Tab ひとつで削除・入力ソースの切り替え・打ち直し",
+    "長い入力の自動変換",
+    "意図した言語のタイプミス修正 (macOS)",
+    "Apple Intelligence による文脈判定 (macOS 26 以降)",
+    "選択した文字の変換",
+    "オンデバイス：入力した内容を保存・送信しない"
+   ],
+   "inLanguage": [
+    "ko",
+    "en",
+    "ja"
+   ],
+   "author": {
+    "@type": "Person",
+    "name": "henrynoowah",
+    "url": "https://github.com/henrynoowah"
+   },
+   "sameAs": [
+    "https://github.com/henrynoowah/SpaType"
+   ]
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://henrynoowah.github.io/SpaType/#site",
+   "name": "SpaType",
+   "url": "https://henrynoowah.github.io/SpaType/",
+   "inLanguage": [
+    "ko",
+    "en",
+    "ja"
+   ],
+   "about": {
+    "@id": "https://henrynoowah.github.io/SpaType/#app"
+   }
+  }
+ ]
+}
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="board" aria-hidden="true"><div class="plane"><i style="--x:15;--y:6;--d:0s">あ</i><i style="--x:18;--y:4;--d:1.2s">S</i><i style="--x:20;--y:8;--d:2.4s">り</i><i style="--x:13;--y:9;--d:3.1s">R</i><i style="--x:22;--y:6;--d:4.3s">が</i><i style="--x:17;--y:10;--d:5.2s">と</i><i style="--x:11;--y:5;--d:5.9s">K</i><i style="--x:24;--y:9;--d:0.7s">う</i></div></div>
+<header class="wrap top">
+  <a class="brand" href="ja.html"><img src="AppIcon.png" alt="">SpaType</a>
+  <nav>
+    <a href="#features">機能</a>
+    <a href="#install">インストール</a>
+    <a href="#windows">Windows</a>
+    <a href="https://github.com/henrynoowah/SpaType">GitHub</a>
+    <a class="lang" href="./" hreflang="ko" lang="ko">한국어</a>
+    <a class="lang" href="en.html" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>打ち直し不要。<br><em>Tab を押すだけ。</em></h1>
+      <p class="lede">英語入力のまま打った <code>arigatou</code> も、日本語入力のまま打った <code>hello</code> も。入力ソースを間違えて打った文字に気づいて、意図した言語で打ち直す macOS メニューバーアプリです。</p>
+      <div class="cta">
+        <a class="btn" id="dl" href="https://github.com/henrynoowah/SpaType/releases/latest">macOS 版をダウンロード</a>
+        <a class="btn ghost" id="windl" href="#windows">Windows</a>
+      </div>
+      <p class="fine">無料・オープンソース · macOS 13 以降 · Apple シリコン &amp; Intel · Windows 10 以降</p>
+    </div>
+
+    <div class="demo" aria-label="例：英語入力のまま打った arigatou が ありがとう に変わる">
+      <div class="typed"><span class="wrong short">arigatou</span><span class="right">ありがとう</span></div>
+      <div class="panel">ありがとう <kbd>Tab</kbd></div>
+      <div class="keys" aria-hidden="true">
+        <div class="key"><b>A</b><i>あ</i></div>
+        <div class="key"><b>R</b><i>ｒ</i></div>
+        <div class="key"><b>I</b><i>り</i></div>
+        <span class="eq">= あり</span>
+      </div>
+    </div>
+  </div>
+
+  <section id="screens">
+    <div class="wrap">
+      <h2>実際の画面</h2>
+      <p class="sub">入力しているカーソルのすぐそばに、こんなパネルが出ます。フォーカスは奪いません。下のスクリーンショットは韓国語の例ですが、日本語でも同じパネルに候補が表示されます。</p>
+      <figure class="hero-shot"><img src="shot-typed.png" width="640" alt="テキストエディットに dhsmf skfTlrk sjan whgdkdy と入力されていて、カーソルの下の SpaType パネルに 오늘 날씨가 너무 좋아요 と表示されている">
+        <figcaption>英語配列のまま韓国語を打った例です。<code>dhsmf skfTlrk sjan whgdkdy</code> と打った時点で、カーソルの下にはもう 오늘 날씨가 너무 좋아요（今日はとても天気がいいですね）と出ています。</figcaption></figure>
+      <div class="shots">
+        <figure><div class="shot"><img src="shot-detect.png" width="270" alt="SpaType パネル：ABC → 2-Set Korean · AI 확인 중（AI で確認中）と表示され、오늘 날씨가 너무 조아요 をプレビューしている"></div>
+          <figcaption><b>打っているうちに気づきます。</b>意図した言語で文をプレビューしながら、デバイス上の AI がもう一度確かめます。</figcaption></figure>
+        <figure><div class="shot"><img src="shot-typo.png" width="270" alt="SpaType パネル：오타 1개 고침（タイプミスを 1 件修正）と表示され、조아요 が 좋아요 に直って強調されている"></div>
+          <figcaption><b>タイプミスもついでに。</b>조아요 が 좋아요 に直り、変わった部分は Tab を押す前に強調して見せます。</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>単語ひとつではなく、ミスごと直す</h2>
+      <p class="sub">日本語と英語だけではありません。システムでオンにしている入力ソースの組み合わせなら、どれでも検出します（en↔ja、en↔ko、en↔ru、en↔el …）。</p>
+      <div class="grid">
+        <div class="card"><h3>英語入力のまま打った日本語</h3><p>ABC のまま <code>arigatou</code> と打つと ありがとう を提案。Tab で消して「日本語（ローマ字入力）」に切り替え、同じキーを打ち直します。ひらがなは未確定のまま残るので、スペースで漢字に変換、Return で確定します。</p></div>
+        <div class="card"><h3>日本語入力のまま打った英語</h3><p><code>hello</code> が へっぉ になっていても、少し手を止めるか 6 キー以上打てば hello を提案。Tab で入力中のかなを消して ABC に切り替え、打ち直します。対象は変換前の単語だけで、スペースで変換済みの文字や大文字を含む単語はそのままです。</p></div>
+        <div class="card"><h3>文単位で修正</h3><p>最初に検出したあとも打ち続ければ、文全体をまとめて一度に直します。途中のタイプミスや数字、短い単語もいっしょに。</p></div>
+        <div class="card"><h3>リアルタイム検出</h3><p>スペースを打ったときや少し手を止めたときに判定。一度検出したあとはキーを打つたびにプレビューが更新され、Enter で次の行に進んでも続きます。</p></div>
+        <div class="card"><h3>自動変換</h3><p>間違えた入力が長くなると、Tab を押さなくても次のスペースで直します。設定でオフ／弱／標準／強から選べます。日本語が絡む変換は自動では行わず、Tab を押したときだけ直します。</p></div>
+        <div class="card"><h3>タイプミス修正</h3><p>意図した言語のタイプミスもいっしょに直します（<code>teh</code> → the）。スペルチェッカー、デバイス上の AI、またはその両方で。日本語への変換では使いません。</p></div>
+        <div class="card"><h3>AI による文脈判定</h3><p>何も検出されなかった行で手を止めると、Apple Intelligence が行全体をもう一度見ます。提案だけで、自動では置き換えません。macOS 26 以降。</p></div>
+        <div class="card"><h3>選択して変換</h3><p>すでに打ってしまった文字を選択すると、直した結果がパネルに出ます。Tab で選択部分を置き換え、入力ソースも切り替えます。ABC などの通常の配列で打った文字が対象です。</p></div>
+        <div class="card"><h3>じゃまをしない</h3><p>フォーカスを奪わないパネルで、無視して打ち続ければ消えます。Tab を横取りするのはパネルが出ているときだけです。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>キーを打ち直します</h2>
+      <p class="sub"><kbd>Tab</kbd> を押すと、打った文字を消して、入力ソースを切り替え、同じキーをもう一度打ちます。完成した文字を貼り付けるのではないので、かな漢字変換はいつもの日本語入力がそのまま担当します。最初から正しいモードで打ったときと同じように、変換候補も選べます。</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>インストール</h2>
+      <p class="sub">アップデートはメニューバーからそのままインストールでき、許可の設定も引き継がれます。</p>
+      <ol class="steps">
+        <li><p><a href="https://github.com/henrynoowah/SpaType/releases/latest">Releases</a> から <code>SpaType-&lt;バージョン&gt;.zip</code> をダウンロードして展開し、<code>SpaType.app</code> を「アプリケーション」フォルダに移動します。</p></li>
+        <li><p>Apple の公証を受けていないため、初回は macOS にブロックされます。<b>右クリック → 開く</b> を選ぶか、システム設定 →「プライバシーとセキュリティ」で <b>このまま開く</b> をクリックします。</p></li>
+        <li><p><b>アクセシビリティ</b> と <b>入力監視</b> で SpaType を許可します。メニューバーのキーキャップのアイコンがくっきり表示されたら動作中です。</p></li>
+      </ol>
+      <p class="fine">日本語で使うには、システム設定 → キーボード → 入力ソースに「日本語 - ローマ字入力」と「ABC」などの英字配列を追加しておいてください。かな入力とサードパーティ製の日本語入力は対象外です。システムの言語が日本語なら、メニューや設定画面も日本語で表示されます。</p>
+    </div>
+  </section>
+
+  <section id="windows">
+    <div class="wrap">
+      <h2>Windows</h2>
+      <p class="sub">Microsoft IME（日本語）の あ/A、Microsoft 韓国語 IME の 한/영 を間違えて打った文字を直します。使ってみた感想を教えていただけると助かります。</p>
+      <ol class="steps">
+        <li><p><a class="windl" href="https://github.com/henrynoowah/SpaType/releases?q=windows&amp;expanded=true">Releases</a> から <code>SpaType-Windows-&lt;バージョン&gt;.zip</code> をダウンロードし、好きな場所に展開します。フォルダ内のファイルはまとめて置いておいてください。</p></li>
+        <li><p><code>SpaTypeWin.exe</code> を実行します。署名がないため SmartScreen に止められたら、<b>詳細情報 → 実行</b> をクリックします。<b>スマート アプリ コントロール</b> がオンの Windows 11 PC では実行する方法がなくブロックされます。署名版を準備中です。</p></li>
+        <li><p>タスクバーのトレイにアイコンが出たら動作中です。クリックすると設定ウィンドウが開き、<b>サインイン時に起動</b>、自動変換、Enter でも変換、入力ミスの修正を選べます。</p></li>
+      </ol>
+      <p class="fine">日本語はローマ字入力が対象です。A モードのまま打った <code>arigatou</code> を ありがとう に（ひらがなは未確定のまま残るので、スペースで変換）、あ モードのまま打った英語を入力中の単語に限って英語に直します。日本語は Tab か Enter を押したときだけ変換し、自動変換はしません。</p>
+      <p class="fine">韓国語では 한↔영 の検出、Tab・Enter での修正、自動変換、英語のタイプミス修正、選択した文字の変換（メモ帳、Edge、Chrome、Office など）ができます。新しいバージョンが出ると通知が表示され、クリックひとつでその場でインストールします（0.1.0-beta.4 以降）。AI による判定や、ほかの言語にはまだ対応していません。カーソル位置を伝えないアプリではパネルが入力欄の下かマウスの近くに表示され、管理者として実行しているウィンドウでは動作しません。</p>
+      <p class="fine">アンインストールするには、設定ウィンドウで <b>サインイン時に起動</b> をオフにし、トレイメニューで <b>終了</b> を選んでから、展開したフォルダを削除します。診断ログをオンにしていた場合は <code>%LOCALAPPDATA%\SpaType</code> も削除してください。</p>
+      <p class="fine">コード署名：Free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>（申請中）。<a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">コード署名ポリシー (Code signing policy)</a> · <a href="privacy.html#ja">プライバシーポリシー</a></p>
+      <p class="fine">うまく動かないときは <a href="https://github.com/henrynoowah/SpaType/issues/new">GitHub の Issue</a> で教えてください。設定ウィンドウで <b>診断ログを記録</b> をオンにしてもう一度試し、<b>ログを開く</b> で出てくるファイルを添付していただけると助かります。入力した内容は記録されません。</p>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap privacy">
+      <div class="big">オンデバイス。</div>
+      <p>入力した内容は保存も送信もしません。ネットワークを使うのは、1 日 1 回 GitHub でアップデートを確認するときだけです。</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>SpaType · <a href="https://github.com/henrynoowah/SpaType/blob/main/LICENSE">MIT License</a> · <a href="privacy.html#ja">プライバシーポリシー</a> · <a href="https://github.com/henrynoowah/SpaType/blob/main/CODE_SIGNING_POLICY.md">Code signing policy</a></span>
+    <span><a href="en.html" hreflang="en" lang="en">English</a> · <a href="./" hreflang="ko" lang="ko">한국어</a> · <b>日本語</b></span>
+  </div>
+</footer>
+<script>
+// ponytail: asks GitHub for the latest zip so the button downloads it directly; without JS or on API failure it stays a Releases link
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases/latest").then(r => r.json()).then(r => {
+  const zip = (r.assets || []).find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  const btn = document.getElementById("dl");
+  btn.href = zip.browser_download_url;
+  btn.textContent += " · " + r.tag_name;
+}).catch(() => {});
+</script>
+<script>
+// On Windows the intro describes the Windows app, and the Windows download is the main button and downloads the zip
+// directly. Elsewhere it stays a link to the #windows section (setup steps) and the Mac button stays first.
+// Without JS: Mac first, as written.
+const onWindows = /^win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+const winBtn = document.getElementById("windl");
+if (onWindows) {
+  const macBtn = document.getElementById("dl");
+  winBtn.classList.remove("ghost");
+  macBtn.classList.add("ghost");
+  macBtn.before(winBtn);
+  winBtn.firstChild.textContent = "Windows 版をダウンロード ";
+  document.querySelector(".lede").textContent = "Microsoft IME の あ/A を間違えて打った文字に気づいて、意図した言語で打ち直す Windows トレイアプリです。韓国語 IME の 한/영 にも対応しています。";
+}
+// Windows releases are never marked "latest", so look through the list for the newest windows-v* zip.
+// By version, not list order: GitHub listed beta.9 before beta.10.
+function newerVersion(a, b) {  // > 0 when a is newer (semver, prereleases before the release)
+  const [ca, pa] = a.split("-"), [cb, pb] = b.split("-");
+  const na = ca.split(".").map(Number), nb = cb.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] || 0) !== (nb[i] || 0)) return (na[i] || 0) - (nb[i] || 0);
+  if (!pa || !pb) return (pa ? -1 : 0) - (pb ? -1 : 0);
+  const xa = pa.split("."), xb = pb.split(".");
+  for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+    if (xa[i] === undefined) return -1;
+    if (xb[i] === undefined) return 1;
+    const da = /^\d+$/.test(xa[i]), db = /^\d+$/.test(xb[i]);
+    if (da && db && Number(xa[i]) !== Number(xb[i])) return Number(xa[i]) - Number(xb[i]);
+    if (!(da && db) && xa[i] !== xb[i]) return da ? -1 : db ? 1 : xa[i] < xb[i] ? -1 : 1;
+  }
+  return 0;
+}
+fetch("https://api.github.com/repos/henrynoowah/SpaType/releases?per_page=30").then(r => r.json()).then(list => {
+  const rel = list
+    .filter(r => !r.draft && r.tag_name.startsWith("windows-v") && r.assets.some(a => a.name.endsWith(".zip")))
+    .reduce((best, r) => !best || newerVersion(r.tag_name.slice(9), best.tag_name.slice(9)) > 0 ? r : best, null);
+  const zip = rel && rel.assets.find(a => a.name.endsWith(".zip"));
+  if (!zip) return;
+  document.querySelectorAll(".windl").forEach(a => a.href = zip.browser_download_url);
+  if (onWindows) winBtn.href = zip.browser_download_url;
+  winBtn.insertAdjacentText("beforeend", " · " + rel.tag_name.slice("windows-v".length));
+}).catch(() => {});
+</script>
+</body>
+</html>

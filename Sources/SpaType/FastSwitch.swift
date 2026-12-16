@@ -1,5 +1,6 @@
 import Foundation
 import IOKit.hidsystem
+import SpaTypeCore
 
 /// 빠른 한/영 전환 (beta). macOS switches input sources when the key is *released* (Caps Lock even waits
 /// a beat), so a letter typed right after the press lands in the old source. We remap the chosen key to F19
@@ -10,7 +11,7 @@ enum FastSwitchKey: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .rightCommand: return "오른쪽 ⌘"
+        case .rightCommand: return L("오른쪽 ⌘", "右⌘")
         case .capsLock: return "Caps Lock"
         }
     }
