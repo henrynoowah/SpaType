@@ -29,9 +29,11 @@ public enum AutoConvert: Int, CaseIterable {
         return "다른 입력 소스로 잘못 친 글이 \(keys)타 이상 이어지면 Tab 없이 바로 바꿔요."
     }
 
-    /// The run is long enough to convert at the word boundary without Tab. Romaji is never converted on its own.
+    /// The run is long enough to convert at the word boundary without Tab. Japanese, either way, is never converted
+    /// on its own: into it, kanji are the user's to pick; out of it, Space converts instead of ending the word.
     public func shouldConvert(_ suggestion: Suggestion) -> Bool {
-        guard let threshold, suggestion.target.kind != .japaneseRomaji else { return false }
+        guard let threshold, suggestion.target.kind != .japaneseRomaji, suggestion.from.kind != .japaneseRomaji
+        else { return false }
         return suggestion.replay.filter { !$0.isSpace }.count >= threshold
     }
 }

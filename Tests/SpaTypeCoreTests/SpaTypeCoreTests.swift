@@ -253,6 +253,35 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(s.replay.contains { $0.isSpace }, "space would trigger kanji conversion")
     }
 
+    /// English typed with Japanese on: judged mid-word (Space converts), the composing kana deleted one by one.
+    func testJapaneseToEnglish() throws {
+        let engine = Engine(layoutRenderer: FakeLayouts(), judge: FakeJudge(extra: ["name"]))
+        func type(_ text: String) { for k in KeyStroke.from(ascii: text) { engine.type(k, current: ja, alternatives: [en, ja]) } }
+
+        type("hello")
+        let s = try XCTUnwrap(engine.pauseSuggestion(current: ja, alternatives: [en, ja]))
+        XCTAssertEqual(s.target, en)
+        XCTAssertEqual(s.original, "へっぉ")
+        XCTAssertEqual(s.deleteCount, 3)
+        XCTAssertEqual(s.preview, "hello")
+        XCTAssertFalse(s.typesText, "replayed after leaving Japanese")
+        XCTAssertFalse(AutoConvert.eager.shouldConvert(s), "out of Japanese only with Tab")
+
+        type(" ")   // converts in the IME: nothing carries over
+        XCTAssertFalse(engine.hasRun)
+        XCTAssertTrue(engine.currentWord.isEmpty)
+
+        type("world")
+        XCTAssertEqual(engine.pauseSuggestion(current: ja, alternatives: [en, ja])?.preview, "world")
+        engine.backspace()   // takes a whole kana: start over
+        XCTAssertTrue(engine.currentWord.isEmpty)
+
+        engine.reset(); type("name")   // なめ reads as Japanese too
+        XCTAssertNil(engine.pauseSuggestion(current: ja, alternatives: [en, ja]))
+        engine.reset(); type("Hello")   // Shift letters aren't romaji in the IME: the count would be off
+        XCTAssertNil(engine.pauseSuggestion(current: ja, alternatives: [en, ja]))
+    }
+
     func testEnglishToRussian() throws {
         let s = try XCTUnwrap(feed("ghbdtn ", current: en, alternatives: [en, ru, ko]))
         XCTAssertEqual(s.target, ru)

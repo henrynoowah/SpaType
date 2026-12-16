@@ -112,7 +112,7 @@ Corrections **replay keys** instead of inserting finished text, so Hangul compos
 
 ## Known limitations (MVP)
 
-- **When the current source is Japanese** (English typed into the Japanese IME), nothing is detected yet; composing text on screen needs a different way to delete.
+- **When the current source is Japanese** (English typed into the Japanese IME), Space is the conversion key, so only the word still composing is judged: pause (or type 6+ keys) and it's suggested; Tab deletes the composing kana, switches source and replays the keys. Text already converted with Space is left alone, and words with capitals and auto-convert are skipped.
 - Supported IMEs: 2-set Korean and Japanese romaji input. 3-set Korean, Pinyin, kana input and third-party IMEs are skipped.
 - 2-set Korean and romaji assume US QWERTY key positions.
 - Some apps apply a CJK `TISSelectInputSource` switch late (a macOS bug). SpaType waits until the switch is confirmed (and longer the first time an IME is used); if replays still come out in the old layout, raise the waits in `Corrector.switchInputSource`.
@@ -121,7 +121,7 @@ Corrections **replay keys** instead of inserting finished text, so Hangul compos
 
 ## Ideas
 
-- Detection and correction while the Japanese IME is the current source
+- With the Japanese IME current, also fix words already converted with Space
 - User dictionary / "don't ask about this word again"
 - Settings UI for excluded apps and the accept shortcut
 - Auto-correct mode for high-confidence cases
