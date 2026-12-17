@@ -31,7 +31,7 @@ enum FastSwitch {
     private static let src = "HIDKeyboardModifierMappingSrc", dst = "HIDKeyboardModifierMappingDst"
 
     /// Sets the remap to match the preference (nil removes it), keeping any other remaps on each keyboard.
-    // ponytail: keyboards plugged in after this ran keep their key until the next apply (launch or settings change).
+    /// A keyboard that connects later (Bluetooth after sleep, USB plug-in) gets a fresh service: see `watchKeyboards`.
     static func apply(_ key: FastSwitchKey?) {
         let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         guard let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return }
@@ -45,6 +45,32 @@ enum FastSwitch {
             if new.count == old.count, key == nil { continue }   // nothing of ours to remove
             IOHIDServiceClientSetProperty(service, "UserKeyMapping" as CFString, new as CFArray)
         }
+    }
+
+    private static var port: IONotificationPortRef?
+    private static var pending: DispatchWorkItem?
+
+    /// Re-applies the remap whenever a HID service appears, so a reconnected keyboard doesn't fall back to the
+    /// stock switch-on-release. Waits a beat: the service reaches the HID event system a moment after IOKit,
+    /// and one keyboard registers several services at once.
+    static func watchKeyboards() {
+        guard port == nil, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        Self.port = port
+        CFRunLoopAddSource(CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port).takeUnretainedValue(), .defaultMode)
+        var iterator: io_iterator_t = 0
+        let added: IOServiceMatchingCallback = { _, iterator in
+            FastSwitch.drain(iterator)
+            FastSwitch.pending?.cancel()
+            let work = DispatchWorkItem { if let key = Prefs.fastSwitch { FastSwitch.apply(key) } }
+            FastSwitch.pending = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+        }
+        IOServiceAddMatchingNotification(port, kIOFirstMatchNotification, IOServiceMatching("IOHIDEventService"), added, nil, &iterator)
+        drain(iterator)   // arms the notification; these services were already handled by the launch apply
+    }
+
+    private static func drain(_ iterator: io_iterator_t) {
+        while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
     }
 
     private static func int(_ value: Any?) -> Int64 { (value as? NSNumber)?.int64Value ?? -1 }
