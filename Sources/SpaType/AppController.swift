@@ -80,6 +80,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         startWhenPermitted(prompt: true)
         FastSwitch.apply(Prefs.fastSwitch)
+        FastSwitch.watchKeyboards()
 
         if Prefs.aiJudge || Prefs.typoFix.usesAI { AIJudge.prewarm() }
         updater.check { [weak self] _ in self?.refreshIcon() }
