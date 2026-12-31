@@ -33,9 +33,13 @@ final class InputSourceCatalog: LayoutRendering {
 
     /// The active source, if it's one the engine understands.
     var current: SourceDescriptor? {
-        let source = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
-        guard let id: String = Self.property(source, kTISPropertyInputSourceID) else { return nil }
+        guard let id = currentID else { return nil }
         return sources.first { $0.id == id }
+    }
+
+    /// The active source's ID, whether or not the engine understands it.
+    var currentID: String? {
+        Self.property(TISCopyCurrentKeyboardInputSource().takeRetainedValue(), kTISPropertyInputSourceID)
     }
 
     func select(_ descriptor: SourceDescriptor) {
