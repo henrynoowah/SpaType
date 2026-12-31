@@ -9,6 +9,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let monitor = KeyMonitor()
     private let panel = SuggestionPanel()
     private let corrector = Corrector()
+    private lazy var fastSwitcher = FastSwitcher(catalog: catalog)
     private let updater = Updater()
 
     private var statusItem: NSStatusItem!
@@ -63,11 +64,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setUpStatusItem()
         observeSystem()
 
+        fastSwitcher.onLanded = { [weak self] in
+            self?.clearStale()
+            self?.resetAll()
+        }
         monitor.handler = { [weak self] type, event in
             let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             let flags = event.flags
-            if keyCode == FastSwitch.keyCode, type == .keyDown || type == .keyUp, Prefs.fastSwitch != nil {
-                if type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { self?.fastSwitch() }
+            let isSwitchKey = keyCode == FastSwitch.keyCode && (type == .keyDown || type == .keyUp) && Prefs.fastSwitch != nil
+            if isSwitchKey, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return true }
+            if self?.fastSwitcher.hold(type, event, keyCode: keyCode) == true { return true }
+            if isSwitchKey {
+                if type == .keyDown { self?.fastSwitch() }
                 return true
             }
             if self?.holdDuringCorrection(type: type, keyCode: keyCode, flags: flags) == true { return true }
@@ -91,16 +99,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Leave the right ⌘ / Caps Lock working as before once SpaType isn't there to turn F19 into a switch.
     func applicationWillTerminate(_ notification: Notification) {
+        fastSwitcher.release()
         if Prefs.fastSwitch != nil { FastSwitch.apply(nil) }
     }
 
     /// The fast-switch key went down: switch now instead of on release, like pressing the shortcut by hand.
     private func fastSwitch() {
-        if let hotkey = Corrector.previousSourceHotkey() {
-            Corrector.press(hotkey.keyCode, modifiers: hotkey.flags, source: CGEventSource(stateID: .privateState))
-        } else if let other = catalog.sources.first(where: { $0.id != catalog.current?.id }) {
-            catalog.select(other)   // the shortcut is turned off in System Settings
-        }
+        // A running correction holds and replays keys itself, and waits for its own switch.
+        if corrector.isBusy { fastSwitcher.requestSwitch() } else { fastSwitcher.start() }
     }
 
     private func startWhenPermitted(prompt: Bool) {
@@ -147,7 +153,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The user switched by hand (e.g. noticed the gibberish) — our bookkeeping is stale.
     @objc private func selectedSourceChanged() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.corrector.isBusy else { return }
+            guard let self, !self.corrector.isBusy, !self.fastSwitcher.isRepeatedAnnouncement else { return }
             self.clearStale()
             self.resetAll()
         }

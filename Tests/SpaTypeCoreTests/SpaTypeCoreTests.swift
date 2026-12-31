@@ -462,3 +462,26 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(s.deleteCount, "소ㅑㄴ ㅑㄴ 두히ㅕ노 ".count)
     }
 }
+
+final class KeyHoldTests: XCTestCase {
+    func testKeepsKeysInOrderUntilReleased() {
+        var hold = KeyHold<String>()
+        XCTAssertFalse(hold.hold("a down", keyCode: 0, isDown: true), "nothing is held before a switch")
+        hold.begin()
+        XCTAssertFalse(hold.hold("a up", keyCode: 0, isDown: false), "pressed before the switch: let go normally")
+        XCTAssertTrue(hold.hold("s down", keyCode: 1, isDown: true))
+        XCTAssertTrue(hold.hold("d down", keyCode: 2, isDown: true))
+        XCTAssertTrue(hold.hold("s up", keyCode: 1, isDown: false))
+        XCTAssertEqual(hold.release(), ["s down", "d down", "s up"])
+        XCTAssertFalse(hold.hold("d up", keyCode: 2, isDown: false), "released after the hold: goes straight through")
+        XCTAssertEqual(hold.release(), [])
+    }
+
+    func testAKeyThatCannotBeKeptPassesThrough() {
+        var hold = KeyHold<String>()
+        hold.begin()
+        XCTAssertFalse(hold.hold(nil, keyCode: 0, isDown: true))
+        XCTAssertFalse(hold.hold("up", keyCode: 0, isDown: false))
+        XCTAssertEqual(hold.release(), [])
+    }
+}
